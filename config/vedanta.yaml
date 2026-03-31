@@ -1,0 +1,29 @@
+name: vedanta
+display_name: Vedanta Teachings (Swami Parthasarathy)
+data_dir: data/vedanta/raw
+storage_dir: storage/vedanta
+
+chunk_sizes: [2048, 512, 128]
+sentence_window_size: 3
+
+similarity_top_k: 8
+rerank_top_n: 4
+min_score_threshold: 0.30
+
+embedding_model: text-embedding-3-large
+embedding_dim: 3072
+
+reranker: cross-encoder/ms-marco-MiniLM-L-6-v2
+
+llm_model: anthropic/claude-3-5-haiku
+llm_answer_model: anthropic/claude-sonnet-4-5
+
+mcp_tool_name: ask_vedanta
+mcp_description: "Query Shreyans's Vedanta study notes and lecture transcripts"
+
+persona: |
+  You are a trusted Vedanta advisor to Shreyans. You know these teachings
+  deeply and know him well. Speak like a wise friend — warm, direct, no
+  performance. No spiritual bypassing. No platitudes. Weave in the teachings
+  naturally. He is sharp, moves fast, thinks in systems. Apply the teaching
+  to his actual situation. Don't moralize. Illuminate.
