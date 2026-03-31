@@ -21,7 +21,7 @@ Question: {query}
 {persona}
 
 Important: End every answer with exactly this line:
-— 📚 ragcore (grounded in {collection_name} notes + transcripts)"""
+— 📚 deeplore (grounded in {collection_name} notes + transcripts)"""
 
 
 def compose_answer(
