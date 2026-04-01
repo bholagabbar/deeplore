@@ -2,7 +2,7 @@
 
 **Self-hosted RAG and MCP server for lectures and course material. Index once, query from any MCP client as a native tool.**
 
-Built to turn personal lecture notes and study sessions into a queryable knowledge base. The kind of thing where you've spent 30 hours with a lecture series and want to ask real questions about it, not just search it. Deeplore indexes the structured notes and the verbatim transcript separately, retrieves from both, and serves everything as an MCP tool you can call from your AI client.
+Deeplore is built for knowledge that lives in lectures, talks, and study sessions. It indexes structured notes and verbatim transcripts as separate retrieval layers, fuses results across both, and exposes each collection as an MCP tool for direct integration with any AI client.
 
 [See how it's designed.](#design)
 
