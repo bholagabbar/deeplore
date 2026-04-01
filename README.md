@@ -80,7 +80,7 @@ A project is a folder of source documents plus a config file in `projects/`. The
 ```
 projects/
   iliad.yaml       # tracked — the example collection
-  vedanta.yaml     # your personal projects, gitignored
+  aeneid.yaml      # your personal projects, gitignored
   ...
 ```
 
