@@ -21,13 +21,13 @@ class CollectionConfig:
     rerank_top_n: int
     min_score_threshold: float
     embedding_model: str
-    embedding_dim: int
     reranker: str
     llm_model: str
     llm_answer_model: str
     mcp_tool_name: str
     mcp_description: str
     persona: str
+    embedding_dim: int = 1536
 
     @classmethod
     def load(cls, collection_name: str, projects_dir: str = "projects") -> "CollectionConfig":

@@ -132,17 +132,17 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         if not DEEPLORE_API_KEY or request.url.path == "/health":
             return await call_next(request)
+        # Accept token via Authorization header or ?api_key= query param
         auth = request.headers.get("Authorization", "")
-        if not auth.lower().startswith("bearer ") or auth[7:] != DEEPLORE_API_KEY:
+        query_key = request.query_params.get("api_key", "")
+        token = auth[7:] if auth.lower().startswith("bearer ") else query_key
+        if token != DEEPLORE_API_KEY:
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
         return await call_next(request)
 
 
 def build_app() -> Starlette:
     session_manager = StreamableHTTPSessionManager(app=server, stateless=True)
-
-    async def handle_mcp(request: Request) -> Response:
-        return await session_manager.handle_request(request)
 
     async def health(request: Request) -> JSONResponse:
         return JSONResponse({
@@ -161,7 +161,7 @@ def build_app() -> Starlette:
         middleware=[Middleware(BearerAuthMiddleware)],
         routes=[
             Route("/health", health, methods=["GET"]),
-            Mount("/mcp", app=handle_mcp),
+            Mount("/mcp", app=session_manager.handle_request),
         ],
     )
 
