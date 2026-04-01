@@ -50,8 +50,8 @@ Once running, check health and query via CLI:
 curl -s http://localhost:5673/health
 # {"status":"ok","collections":["iliad"],"auth":false}
 
-# Using mcpc (npm install -g @apify/mcpc  # github.com/apify/mcpc) — universal CLI MCP client
-mcpc connect "http://localhost:5673/mcp/?api_key=your-secret" @deeplore
+# Using mcpc (npm install -g @apify/mcpc) — universal CLI MCP client
+mcpc connect -H "Authorization: Bearer your-secret" "http://localhost:5673/mcp/" @deeplore
 mcpc @deeplore tools-list
 mcpc @deeplore tools-call ask collection:=iliad question:="What is the significance of Achilles' withdrawal from battle?"
 ```
