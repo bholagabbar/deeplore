@@ -47,9 +47,35 @@ docker compose up          # includes reranker sidecar (recommended)
 
 The server is now running on port **5673**. `GET /health` returns status and available collections. `POST /mcp` is the MCP endpoint.
 
+Once running, query directly:
+
+```bash
+curl -s http://localhost:5673/health
+# {"status":"ok","collections":["iliad"],"auth":false}
+```
+
+Or via any MCP client with `ask_iliad` available as a native tool:
+
+```
+ask_iliad("What is the significance of Achilles' withdrawal from battle?")
+```
+
+```
+Achilles' withdrawal is the structural engine of the entire poem. Menis, the
+opening word, signals this from line one: not ordinary anger, but a divine,
+consuming wrath with consequences that cascade outward. The quarrel with
+Agamemnon is a rupture in the honor economy that holds the Greek coalition
+together. Agamemnon takes Briseis, the material proof of Achilles' valor, and
+Achilles responds by removing the one force the Greeks cannot replace. What
+follows is not a war with a gap in it. It is a war that bleeds at the gap.
+Every Greek death after Book I carries his fingerprints.
+
+Sources: [Book I (menis, quarrel with Agamemnon), Books VIII-XII (Hector's aristeia)]
+```
+
 ---
 
-## Collections
+## Projects
 
 A collection is a folder of source documents plus a config file in `projects/`. The config defines where data lives, how retrieval is tuned, and what persona the LLM uses when composing answers.
 
@@ -60,7 +86,7 @@ projects/
   ...
 ```
 
-`projects/*.yaml` is gitignored except for `iliad.yaml`. Put your personal collection configs there and they will never be committed.
+`projects/*.yaml` is gitignored except for `iliad.yaml`. Put your personal project configs there and they will never be committed.
 
 **Config fields** (`projects/iliad.yaml`):
 
@@ -90,7 +116,7 @@ persona: |
   Ground every answer in the lectures. Make the epic feel alive.
 ```
 
-**To add a new collection:**
+**To add a new project:**
 
 ```bash
 # 1. Copy the example config and edit it
@@ -121,21 +147,6 @@ python scripts/ingest.py --collection my_collection
 
 ---
 
-## Example
-
-**Collection:** Homer's Iliad, Alexander Schmid Lecture Series
-
-**Question:** *What is the significance of Achilles' withdrawal from battle, and how does it reshape the war?*
-
-**Deeplore answer:**
-> Achilles' withdrawal is the structural engine of the entire poem. *Menis*, the opening word, signals this from line one: not ordinary anger, but a divine, consuming wrath with consequences that cascade outward. The quarrel with Agamemnon is not a personality clash. It is a rupture in the honor economy that holds the Greek coalition together. Agamemnon takes Briseis, the material proof of Achilles' valor, and Achilles responds by removing the one force the Greeks cannot replace. What follows is not a war with a gap in it. It is a war that bleeds at the gap. Hector's aristeia, the breaching of the wall, the burning of the ships: all of it is Achilles' absence made visible. Every Greek death after Book I carries his fingerprints. The withdrawal is simultaneously the most heroic and the most catastrophic act in the poem, and Homer refuses to let either reading cancel the other.
->
-> Sources: [Book I (menis, quarrel with Agamemnon), Books VIII-XII (Greek reversal, Hector's aristeia)]
-
-A raw LLM gives you a Wikipedia summary. Deeplore gives you the specific framing from the lectures, grounded in the source.
-
----
-
 ## MCP Integration
 
 Deeplore runs as an HTTP server using the Streamable HTTP transport (MCP spec 2025-03-26). Every indexed collection is exposed as a named tool (`mcp_tool_name` in the config). The server auto-discovers all configured collections on startup.
@@ -151,7 +162,7 @@ OPENROUTER_API_KEY=sk-or-... DEEPLORE_API_KEY=your-secret python mcp/deeplore_se
 Endpoints:
 
 ```
-GET  /health   — server status + available collections (no auth)
+GET  /health   server status + available projects (no auth)
 POST /mcp      MCP Streamable HTTP (bearer token auth)
 ```
 
@@ -171,8 +182,8 @@ Client config:
 Tools available after indexing:
 
 ```
-ask(collection, question)   — query any collection by name
-list_collections()          — list all indexed collections
+ask(collection, question)   query any project by name
+list_collections()          list all indexed projects
 ```
 
 ---
