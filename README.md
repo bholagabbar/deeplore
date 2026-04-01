@@ -22,33 +22,102 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e .
 
 cp .env.example .env
-# Add to .env:
-#   OPENROUTER_API_KEY=sk-or-...
-#   APIFY_API_TOKEN=...       # free at https://console.apify.com (~714 videos free)
+# Fill in .env:
+#   OPENROUTER_API_KEY=sk-or-...      required — LLM for notes generation + answers
+#   APIFY_API_TOKEN=...               required for YouTube ingest (free tier at apify.com)
+#   DEEPLORE_API_KEY=your-secret      recommended — bearer token for the MCP server
 ```
 
-The repo ships with Homer's Iliad (Alexander Schmid lecture series) as the example collection. To run it:
+The repo ships with Homer's Iliad (Alexander Schmid lecture series) pre-configured as the example collection. To index and run it:
 
 ```bash
-# Step 1: fetch transcripts + generate notes (32 lectures, ~$0.22 via Apify)
+# 1. Fetch transcripts + generate structured notes for each lecture (~$0.22 via Apify)
 python scripts/ingest_youtube.py \
   --playlist "https://www.youtube.com/playlist?list=PLKdLUOouUfd5No6YtRq5X6IbrM1q8odKN" \
   --collection iliad \
   --series "Iliad"
 
-# Step 2: build the indexes
+# 2. Build the indexes (summary, hierarchical, sentence-window)
 python scripts/ingest.py --collection iliad
 
-# Step 3: query
-python -c "
-from core.collection import Collection
-import os
-c = Collection.load('iliad', api_key=os.environ['OPENROUTER_API_KEY'])
-print(c.query('What is the significance of Achilles withdrawal from battle?'))
-"
+# 3. Start the MCP server
+docker compose up          # includes reranker sidecar (recommended)
+# or: python mcp/deeplore_server.py
 ```
 
-To add your own collection, swap in any YouTube playlist URL, pick a collection name, copy `projects/iliad.yaml` and update the persona, then run the same two steps. The ingestor is idempotent: re-run it anytime to pick up new videos added to the playlist.
+The server is now running on port **5673**. `GET /health` returns status and available collections. `POST /mcp` is the MCP endpoint.
+
+---
+
+## Collections
+
+A collection is a folder of source documents plus a config file in `projects/`. The config defines where data lives, how retrieval is tuned, and what persona the LLM uses when composing answers.
+
+```
+projects/
+  iliad.yaml       # tracked — the example collection
+  vedanta.yaml     # your personal collections, gitignored
+  ...
+```
+
+`projects/*.yaml` is gitignored except for `iliad.yaml`. Put your personal collection configs there and they will never be committed.
+
+**Config fields** (`projects/iliad.yaml`):
+
+```yaml
+name: iliad
+display_name: "Homer's Iliad: Alexander Schmid Lecture Series"
+
+data_dir: data/iliad/raw        # where raw JSON source files live
+storage_dir: storage/iliad      # where built indexes are persisted
+
+# Retrieval tuning
+chunk_sizes: [2048, 512, 128]   # hierarchical levels: lecture, section, sentence
+sentence_window_size: 3          # context window around transcript chunks
+similarity_top_k: 8              # vector search candidates
+rerank_top_n: 4                  # kept after cross-encoder reranking
+
+# Models
+embedding_model: text-embedding-3-large
+llm_answer_model: anthropic/claude-sonnet-4-5
+
+# MCP
+mcp_tool_name: ask_iliad
+
+# Persona — shapes how the LLM composes the final answer
+persona: |
+  You are an expert on Homer's Iliad and this lecture series.
+  Ground every answer in the lectures. Make the epic feel alive.
+```
+
+**To add a new collection:**
+
+```bash
+# 1. Copy the example config and edit it
+cp projects/iliad.yaml projects/my_collection.yaml
+# edit: name, display_name, data_dir, storage_dir, mcp_tool_name, persona
+
+# 2. Ingest a YouTube playlist
+python scripts/ingest_youtube.py \
+  --playlist "YOUR_PLAYLIST_URL" \
+  --collection my_collection \
+  --series "My Series"
+
+# 3. Build indexes
+python scripts/ingest.py --collection my_collection
+
+# 4. Restart the server — new tool is available immediately
+```
+
+Cost: ~$0.007/video via Apify. A 30-lecture series is under $0.25.
+
+**To update when new videos are added to a playlist:**
+
+```bash
+# Re-run both steps — the ingestor skips videos already fetched
+python scripts/ingest_youtube.py --playlist URL --collection my_collection --series "My Series"
+python scripts/ingest.py --collection my_collection
+```
 
 ---
 
@@ -64,6 +133,47 @@ To add your own collection, swap in any YouTube playlist URL, pick a collection 
 > Sources: [Book I (menis, quarrel with Agamemnon), Books VIII-XII (Greek reversal, Hector's aristeia)]
 
 A raw LLM gives you a Wikipedia summary. Deeplore gives you the specific framing from the lectures, grounded in the source.
+
+---
+
+## MCP Integration
+
+Deeplore runs as an HTTP server using the Streamable HTTP transport (MCP spec 2025-03-26). Every indexed collection is exposed as a named tool (`mcp_tool_name` in the config). The server auto-discovers all configured collections on startup.
+
+```bash
+# With Docker (recommended — includes reranker sidecar)
+docker compose up
+
+# Without Docker
+OPENROUTER_API_KEY=sk-or-... DEEPLORE_API_KEY=your-secret python mcp/deeplore_server.py
+```
+
+Endpoints:
+
+```
+GET  /health   — server status + available collections (no auth)
+POST /mcp      MCP Streamable HTTP (bearer token auth)
+```
+
+Client config:
+
+```json
+{
+  "mcpServers": {
+    "deeplore": {
+      "url": "https://your-host/mcp",
+      "headers": { "Authorization": "Bearer your-secret" }
+    }
+  }
+}
+```
+
+Tools available after indexing:
+
+```
+ask(collection, question)   — query any collection by name
+list_collections()          — list all indexed collections
+```
 
 ---
 
@@ -120,42 +230,10 @@ A cheap, fast model handles document summarization at ingest time, a batch opera
 
 ---
 
-## MCP Integration
-
-Deeplore runs as an HTTP server using the Streamable HTTP transport (MCP spec 2025-03-26). Every indexed collection is exposed as a tool, accessible from any MCP client.
-
-```bash
-# With Docker (includes reranker sidecar)
-cp .env.example .env  # set OPENROUTER_API_KEY and DEEPLORE_API_KEY
-docker compose up
-
-# Without Docker
-OPENROUTER_API_KEY=sk-or-... DEEPLORE_API_KEY=your-secret python mcp/deeplore_server.py
-
-# GET  /health  — status + available collections (no auth)
-# POST /mcp     — MCP endpoint (bearer token auth)
-```
-
-Client config:
-
-```json
-{
-  "mcpServers": {
-    "deeplore": {
-      "url": "https://your-host/mcp",
-      "headers": { "Authorization": "Bearer your-secret" }
-    }
-  }
-}
-```
-
----
-
 ## Eval
 
-LLM-as-judge eval harness is included but still a work in progress. Each question is answered by deeplore and a baseline LLM with no context; a judge scores both and picks a winner.
+LLM-as-judge eval harness is included but still a work in progress. Each question is answered by deeplore and a baseline LLM with no context; a judge scores both on groundedness, specificity, and accuracy and picks a winner.
 
 ```bash
-# TODO: wire up Collection.load before running
 python scripts/eval.py --collection iliad --questions eval/iliad_questions.yaml
 ```
