@@ -2,7 +2,8 @@
 import os
 import json
 import sqlite3
-from typing import Optional
+import time
+from typing import Optional, List
 
 import chromadb
 from llama_index.core import (
@@ -23,13 +24,32 @@ from llama_index.llms.openai_like import OpenAILike
 from core.ingestion import CollectionConfig
 
 
-def get_embedding_model(config: CollectionConfig, openai_api_key: str) -> OpenAIEmbedding:
-    return OpenAIEmbedding(
+MAX_EMBED_CHARS = 30000  # ~7500 tokens, safely under text-embedding-3-small's 8192 limit
+
+
+class RobustEmbedding(OpenAIEmbedding):
+    """OpenAIEmbedding that truncates oversized inputs and retries on transient empty responses."""
+
+    def _get_text_embeddings(self, texts: List[str]) -> List[List[float]]:
+        truncated = [t[:MAX_EMBED_CHARS] if len(t) > MAX_EMBED_CHARS else t for t in texts]
+        for attempt in range(4):
+            try:
+                return super()._get_text_embeddings(truncated)
+            except ValueError as e:
+                if "No embedding data received" in str(e) and attempt < 3:
+                    wait = 2 ** attempt
+                    print(f"\n  [embed] empty response, retrying in {wait}s (attempt {attempt + 1}/3)...")
+                    time.sleep(wait)
+                else:
+                    raise
+
+
+def get_embedding_model(config: CollectionConfig, api_key: str) -> RobustEmbedding:
+    return RobustEmbedding(
         model=config.embedding_model,
-        api_key=openai_api_key,
-        # Embeddings go directly to OpenAI — OpenRouter does not support the embeddings API
-        api_base="https://api.openai.com/v1",
-        dimensions=config.embedding_dim,
+        api_key=api_key,
+        api_base="https://openrouter.ai/api/v1",
+        embed_batch_size=32,
     )
 
 
@@ -77,10 +97,10 @@ class SummaryStore:
 
 class CollectionIndexer:
 
-    def __init__(self, config: CollectionConfig, api_key: str, openai_api_key: str):
+    def __init__(self, config: CollectionConfig, api_key: str):
         self.config = config
         self.api_key = api_key
-        self.embed_model = get_embedding_model(config, openai_api_key)
+        self.embed_model = get_embedding_model(config, api_key)
         self.llm = get_llm(config.llm_model, api_key)
 
         Settings.embed_model = self.embed_model
