@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.collection import Collection
 
-API_KEY = "REDACTED"
+API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 
 print("Loading vedanta collection...")
 coll = Collection.load("vedanta", API_KEY)
