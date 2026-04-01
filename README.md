@@ -1,6 +1,6 @@
 # Deeplore
 
-**Multi-index RAG for lectures and talks. Indexes structured notes and verbatim transcripts separately, fuses retrieval across both, and serves collections as MCP tools.**
+**Self-hosted RAG and MCP server for lectures and course material. Index once, query from any MCP client as a native tool.**
 
 Most RAG systems treat a document as a flat bag of chunks. Deeplore treats a lecture as two distinct knowledge layers: the structured analysis (notes) and the raw spoken source (transcript). It builds separate indexes for each, runs independent retrievers against both, and fuses the results before composing an answer. The output is grounded in the argument *and* the speaker's actual words, not just whichever chunk happened to score highest.
 
