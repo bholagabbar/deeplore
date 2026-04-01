@@ -2,7 +2,7 @@
 
 **A self-hosted RAG framework optimized for long-form spoken knowledge: lectures, talks, and study sessions.**
 
-Point it at a YouTube playlist. Get a grounded question-answering system that knows the material at the level of the source, not a summary. Connect it to Claude, ChatGPT, or any MCP-compatible client and query your knowledge base directly from your AI assistant.
+Point it at a YouTube playlist. Get a grounded question-answering system that knows the material at the level of the source, not a summary. Connect it to Claude, ChatGPT, or any MCP-compatible client and query your knowledge base directly from your AI assistant. [See how it works.](#how-it-works)
 
 ```bash
 # Ask Claude about your Iliad collection, right from Claude Desktop
