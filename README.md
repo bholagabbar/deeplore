@@ -8,36 +8,34 @@ Unlike general-purpose RAG, Deeplore is built around the insight that great answ
 
 ---
 
-## Example: Justice — Michael Sandel (Harvard)
+## Example: Homer's Iliad Lecture Series
 
-The flagship collection is **Michael Sandel's Justice course** from Harvard — 12 lectures available on YouTube, covering political philosophy from Bentham and Mill through Kant, Rawls, and Aristotle.
+The flagship collection is the **Alexander Schmid Iliad Lecture Series** — 33 YouTube lectures covering all 24 books of Homer's epic.
 
 ```bash
-# Query the Justice collection
-mcporter call 'deeplore.ask(collection: "justice", question: "What is the trolley problem and what does it reveal about moral philosophy?")'
+# Query the Iliad collection
+mcporter call 'deeplore.ask(collection: "iliad", question: "What is the significance of Achilles'\'' withdrawal from battle?")'
 
-# → Sandel opens the Justice course with the trolley problem to expose an immediate split
-#   between two moral frameworks. In the basic scenario, most people would divert the trolley
-#   to kill one worker rather than five — a classically utilitarian judgment: maximize welfare.
-#   But when the same arithmetic is reframed as pushing a large man off a bridge to stop the
-#   trolley, most people refuse, even though the math is identical. Sandel uses this asymmetry
-#   to show that consequences alone don't settle moral questions — something about the act
-#   itself, not just the outcome, seems to matter...
-#   — 📚 deeplore (grounded in justice notes + transcripts)
+# → Achilles' withdrawal (Books I–XIX) is the engine of the entire epic. Schmid reads the
+#   quarrel with Agamemnon not merely as a dispute over a prize (Briseis) but as a collision
+#   of two incompatible honor systems: Achilles' absolute, warrior-based timē versus
+#   Agamemnon's institutional authority as commander. When Agamemnon strips Achilles' prize,
+#   he attacks the only currency Achilles values — public recognition of excellence...
+#   — 📚 deeplore (grounded in iliad notes + transcripts)
 ```
 
 More example queries:
 
 ```bash
-# Conceptual
-ask_justice "What is Kant's categorical imperative and how does it differ from consequentialism?"
-ask_justice "How does Rawls use the veil of ignorance to derive principles of justice?"
-ask_justice "What is the libertarian argument against taxation and how does Sandel respond?"
+# Thematic
+ask_iliad "How does the lecture series treat the tension between personal honor and collective duty?"
+ask_iliad "What role do the gods play in shaping human fate according to Schmid?"
+ask_iliad "How does Schmid read Hector as a foil to Achilles?"
 
-# Specific lecture content
-ask_justice "What was the Ford Pinto case and what did it reveal about utilitarian reasoning?"
-ask_justice "Why does Kant say you must not lie even to a murderer at the door?"
-ask_justice "What is the communitarian critique of Rawls's unencumbered self?"
+# Factual
+ask_iliad "What happens in the embassy to Achilles in Book IX and why does he refuse?"
+ask_iliad "Describe the meeting between Priam and Achilles in Book XXIV."
+ask_iliad "What is the significance of the Catalogue of Ships in Book II?"
 ```
 
 ---
@@ -48,7 +46,7 @@ ask_justice "What is the communitarian critique of Rawls's unencumbered self?"
 |---|---|---|---|
 | **justice** | YouTube (12 lectures) | 12 | Justice — Michael Sandel, Harvard (flagship demo) |
 | vedanta | Granola (meeting notes) | 126+ | Vedanta teachings — Swami Parthasarathy |
-| iliad | YouTube (33 lectures) | 33 | Homer's Iliad — Alexander Schmid Lecture Series |
+| **iliad** | YouTube (33 lectures) | 33 | Homer's Iliad — Alexander Schmid Lecture Series |
 
 Each collection is independent: its own data, indexes, and persona. Add as many as you like.
 
@@ -56,12 +54,13 @@ Each collection is independent: its own data, indexes, and persona. Add as many 
 
 ```bash
 # 1. Fetch all transcripts + generate notes (idempotent — skips existing videos)
-APIFY_API_TOKEN="your_token" python3 scripts/ingest_youtube.py \
+python3 scripts/ingest_youtube.py \
   --playlist "https://www.youtube.com/playlist?list=PLAYLIST_ID" \
   --collection my_collection \
-  --series "My Series Name"
+  --series "My Series Name" \
+  --api-key $OPENROUTER_API_KEY
 # Creates data/my_collection/raw/<video_id>.json for each video.
-# Cost: ~$0.007/video via Apify. A 30-lecture series costs under $0.25.
+# Transcripts via yt-dlp (free). Notes via OpenRouter LLM (~$0.001/video).
 
 # 2. Create a config file
 cp config/iliad.yaml config/my_collection.yaml
@@ -142,9 +141,9 @@ Run the LLM-as-judge eval harness to benchmark RAG vs. baseline:
 
 ```bash
 python3 scripts/eval.py \
-  --collection justice \
-  --questions eval/justice_questions.yaml \
-  --output eval/results_justice.json
+  --collection iliad \
+  --questions eval/iliad_questions.yaml \
+  --output eval/results_iliad.json
 ```
 
 Each question is answered by both the RAG pipeline and a baseline LLM (no context). A judge model scores both on **groundedness**, **specificity**, and **accuracy** (1–5 each). Results show where grounded retrieval wins over generic LLM answers.
@@ -156,8 +155,7 @@ Each question is answered by both the RAG pipeline and a baseline LLM (no contex
 ```
 deeplore/
 ├── config/                  # Per-collection YAML configs
-│   ├── justice.yaml         #   Justice — Sandel Harvard lectures (flagship)
-│   ├── iliad.yaml           #   Homer's Iliad — Schmid lectures
+│   ├── iliad.yaml           #   Homer's Iliad — Schmid lectures (flagship)
 │   └── vedanta.yaml         #   Vedanta teachings
 ├── core/
 │   ├── ingestion.py         # Load + parse raw JSON into LlamaIndex Documents
@@ -168,7 +166,6 @@ deeplore/
 ├── mcp/
 │   └── deeplore_server.py   # Unified MCP server (all collections, one process)
 ├── data/                    # Raw source documents per collection
-│   ├── justice/raw/         #   <video_id>.json × 12
 │   ├── iliad/raw/           #   <video_id>.json × 33
 │   └── vedanta/raw/         #   <meeting_id>.json × 126+
 ├── storage/                 # Persisted ChromaDB indexes + docstore per collection
@@ -236,7 +233,7 @@ persona: |
 The ingestor is idempotent — it skips videos already in `raw/`. Updating is just:
 
 ```bash
-python3 scripts/ingest_youtube.py --playlist <URL> --collection iliad --series "Iliad"
+python3 scripts/ingest_youtube.py --playlist <URL> --collection iliad --series "Iliad" --api-key $OPENROUTER_API_KEY
 python3 scripts/ingest.py --collection iliad
 ```
 
@@ -249,7 +246,7 @@ Schedule this with cron to keep a collection current as a playlist grows.
 - [x] Unified MCP server (single process, all collections)
 - [x] Docker Compose with TEI reranker sidecar (CPU-only)
 - [x] Granola ingestor (sync meeting notes + transcripts by folder)
-- [x] YouTube playlist ingestor (Apify transcripts + LLM notes)
+- [x] YouTube playlist ingestor (yt-dlp captions + LLM notes)
 - [x] Evaluation harness (LLM-as-judge: groundedness, specificity, accuracy)
 - [ ] Web ingestor (fetch + clean URLs into collection)
 - [ ] PDF ingestor
