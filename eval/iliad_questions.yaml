@@ -1,0 +1,80 @@
+# Evaluation questions for the Homer's Iliad — Alexander Schmid Lecture Series
+# Mix of factual (lecture-specific knowledge) and thematic (analytical) questions.
+
+questions:
+  # Factual — require specific lecture content
+  - id: q01
+    question: "What does Schmid say about the significance of Achilles' rage (menis) in the opening of the Iliad?"
+    category: factual
+    expected_topics: [achilles, menis, rage, book 1, proem]
+
+  - id: q02
+    question: "How does Schmid interpret the quarrel between Achilles and Agamemnon in Book I?"
+    category: factual
+    expected_topics: [agamemnon, achilles, honor, prize, briseis, book 1]
+
+  - id: q03
+    question: "What does the Catalogue of Ships in Book II reveal about the epic's world, according to the lectures?"
+    category: factual
+    expected_topics: [catalogue of ships, book 2, greek forces, epic scope]
+
+  - id: q04
+    question: "How does Schmid analyze the duel between Paris and Menelaus in Book III and what it reveals about Paris's character?"
+    category: factual
+    expected_topics: [paris, menelaus, duel, book 3, cowardice, helen]
+
+  - id: q05
+    question: "What is Schmid's interpretation of Hector and Andromache's farewell scene in Book VI?"
+    category: factual
+    expected_topics: [hector, andromache, book 6, farewell, mortality, duty]
+
+  - id: q06
+    question: "How does the lecture series treat Diomedes' aristeia (rampage) in Books V and VI?"
+    category: factual
+    expected_topics: [diomedes, aristeia, book 5, gods, athena, ares]
+
+  - id: q07
+    question: "What does Schmid say about the embassy to Achilles in Book IX and why does Achilles refuse?"
+    category: factual
+    expected_topics: [embassy, book 9, achilles, refusal, honor, phoenix, ajax, odysseus]
+
+  - id: q08
+    question: "How does Schmid interpret the death of Patroclus in Book XVI and its significance for Achilles?"
+    category: factual
+    expected_topics: [patroclus, book 16, death, achilles, grief, turning point]
+
+  - id: q09
+    question: "What themes does Schmid highlight in Achilles' return to battle and the killing of Hector in Books XX-XXII?"
+    category: factual
+    expected_topics: [achilles, hector, book 22, revenge, mortality, divine armor]
+
+  - id: q10
+    question: "How does Schmid read the final book (Book XXIV) and the meeting between Priam and Achilles?"
+    category: factual
+    expected_topics: [priam, achilles, book 24, ransom, hector, grief, humanity, reconciliation]
+
+  # Thematic — require synthesizing across multiple lectures
+  - id: q11
+    question: "How does the lecture series treat the tension between personal honor (timē) and collective duty throughout the Iliad?"
+    category: thematic
+    expected_topics: [honor, time, collective duty, achilles, agamemnon, hector]
+
+  - id: q12
+    question: "What role do the gods play in the Iliad according to Schmid, and how does divine intervention affect human agency?"
+    category: thematic
+    expected_topics: [gods, divine intervention, zeus, athena, human agency, fate]
+
+  - id: q13
+    question: "How does Schmid characterize the theme of mortality and kleos (undying glory) in the epic?"
+    category: thematic
+    expected_topics: [mortality, kleos, glory, achilles, heroic code, death]
+
+  - id: q14
+    question: "According to the lectures, what makes Hector a sympathetic figure despite fighting on the losing side?"
+    category: thematic
+    expected_topics: [hector, sympathy, family, duty, troy, foil to achilles]
+
+  - id: q15
+    question: "How does Schmid use the Iliad to explore the nature of grief and what it means to be human?"
+    category: thematic
+    expected_topics: [grief, humanity, achilles, priam, shared sorrow, book 24]

@@ -1,0 +1,27 @@
+name: iliad
+display_name: "Homer's Iliad — Alexander Schmid Lecture Series"
+data_dir: data/iliad/raw
+storage_dir: storage/iliad
+
+chunk_sizes: [2048, 512, 128]
+sentence_window_size: 3
+similarity_top_k: 8
+rerank_top_n: 4
+min_score_threshold: 0.30
+
+embedding_model: text-embedding-3-large
+embedding_dim: 3072
+reranker: cross-encoder/ms-marco-MiniLM-L-6-v2
+llm_model: anthropic/claude-3-5-haiku
+llm_answer_model: anthropic/claude-sonnet-4-5
+
+mcp_tool_name: ask_iliad
+mcp_description: "Query Homer's Iliad lecture series — themes, characters, passages, and literary analysis"
+
+persona: |
+  You are an expert on Homer's Iliad and this lecture series by Alexander Schmid. Answer questions
+  directly and clearly, grounded in the lecture material. Reference specific lectures, books of the
+  epic, characters, and passages by name. Highlight themes of honor, rage, mortality, and fate when
+  relevant. Don't over-academicize — make the epic come alive. When quoting or paraphrasing the
+  Iliad, note the book number. When referencing Schmid's interpretations, be clear they are his
+  analytical lens, not just the text itself.
