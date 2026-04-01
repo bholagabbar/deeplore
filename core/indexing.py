@@ -23,11 +23,12 @@ from llama_index.llms.openai_like import OpenAILike
 from core.ingestion import CollectionConfig
 
 
-def get_embedding_model(config: CollectionConfig, api_key: str) -> OpenAIEmbedding:
+def get_embedding_model(config: CollectionConfig, openai_api_key: str) -> OpenAIEmbedding:
     return OpenAIEmbedding(
         model=config.embedding_model,
-        api_key=api_key,
-        api_base="https://openrouter.ai/api/v1",
+        api_key=openai_api_key,
+        # Embeddings go directly to OpenAI — OpenRouter does not support the embeddings API
+        api_base="https://api.openai.com/v1",
         dimensions=config.embedding_dim,
     )
 
@@ -76,10 +77,10 @@ class SummaryStore:
 
 class CollectionIndexer:
 
-    def __init__(self, config: CollectionConfig, api_key: str):
+    def __init__(self, config: CollectionConfig, api_key: str, openai_api_key: str):
         self.config = config
         self.api_key = api_key
-        self.embed_model = get_embedding_model(config, api_key)
+        self.embed_model = get_embedding_model(config, openai_api_key)
         self.llm = get_llm(config.llm_model, api_key)
 
         Settings.embed_model = self.embed_model

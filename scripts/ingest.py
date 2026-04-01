@@ -17,12 +17,17 @@ def main():
     parser = argparse.ArgumentParser(description="Ingest a knowledge collection")
     parser.add_argument("--collection", required=True, help="Collection name (e.g. vedanta)")
     parser.add_argument("--api-key", default=os.environ.get("OPENROUTER_API_KEY"),
-                        help="OpenRouter API key")
+                        help="OpenRouter API key (LLM calls)")
+    parser.add_argument("--openai-api-key", default=os.environ.get("OPENAI_API_KEY"),
+                        help="OpenAI API key (embeddings)")
     parser.add_argument("--projects-dir", default="projects", help="Projects directory")
     args = parser.parse_args()
 
     if not args.api_key:
         print("Error: OpenRouter API key required (--api-key or OPENROUTER_API_KEY env var)")
+        sys.exit(1)
+    if not args.openai_api_key:
+        print("Error: OpenAI API key required for embeddings (--openai-api-key or OPENAI_API_KEY env var)")
         sys.exit(1)
 
     print(f"Loading config for collection: {args.collection}")
@@ -36,7 +41,7 @@ def main():
         print("Error: No documents found!")
         sys.exit(1)
 
-    indexer = CollectionIndexer(config, args.api_key)
+    indexer = CollectionIndexer(config, args.api_key, args.openai_api_key)
     indexer.build(notes_docs, transcript_docs)
 
     print(f"\nIngestion complete! Indexes stored in: {config.storage_dir}")
