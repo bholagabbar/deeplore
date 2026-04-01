@@ -45,7 +45,7 @@ docker compose up          # includes reranker sidecar (recommended)
 # or: python mcp/deeplore_server.py
 ```
 
-The server is now running on port **5673**. `GET /health` returns status and available collections. `POST /mcp` is the MCP endpoint.
+The server is now running on port **5673**. `GET /health` returns status and available projects. `POST /mcp` is the MCP endpoint.
 
 Once running, query directly:
 
@@ -77,12 +77,12 @@ Sources: [Book I (menis, quarrel with Agamemnon), Books VIII-XII (Hector's arist
 
 ## Projects
 
-A collection is a folder of source documents plus a config file in `projects/`. The config defines where data lives, how retrieval is tuned, and what persona the LLM uses when composing answers.
+A project is a folder of source documents plus a config file in `projects/`. The config defines where data lives, how retrieval is tuned, and what persona the LLM uses when composing answers.
 
 ```
 projects/
   iliad.yaml       # tracked — the example collection
-  vedanta.yaml     # your personal collections, gitignored
+  vedanta.yaml     # your personal projects, gitignored
   ...
 ```
 
@@ -149,7 +149,7 @@ python scripts/ingest.py --collection my_collection
 
 ## MCP Integration
 
-Deeplore runs as an HTTP server using the Streamable HTTP transport (MCP spec 2025-03-26). Every indexed collection is exposed as a named tool (`mcp_tool_name` in the config). The server auto-discovers all configured collections on startup.
+Deeplore runs as an HTTP server using the Streamable HTTP transport (MCP spec 2025-03-26). Every indexed project is exposed as a named tool (`mcp_tool_name` in the config). The server auto-discovers all configured projects on startup.
 
 ```bash
 # With Docker (recommended — includes reranker sidecar)
