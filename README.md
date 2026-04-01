@@ -6,11 +6,6 @@ Deeplore is built for knowledge that lives in lectures, talks, and dense referen
 
 [See the architecture.](#architecture)
 
-```bash
-# Once indexed, available as a native tool call
-ask_iliad("What is the significance of Achilles' withdrawal from battle?")
-```
-
 ---
 
 ## Quick Start
