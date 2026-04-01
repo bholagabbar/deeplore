@@ -1,43 +1,29 @@
 """
-Deeplore MCP server.
+Deeplore MCP server — Streamable HTTP transport (MCP spec 2025-03-26).
 
-Supports two transports:
-  - HTTP  (default): Streamable HTTP on /mcp, bearer token auth.
-  - stdio (--stdio): For local use with Claude Desktop or similar.
+Usage:
+  OPENROUTER_API_KEY=sk-or-... DEEPLORE_API_KEY=your-secret python mcp/deeplore_server.py
 
-HTTP usage:
-  python mcp/deeplore_server.py
-  # Runs on 0.0.0.0:8000 by default.
-  # Set DEEPLORE_API_KEY to require auth. If unset, server is unauthenticated.
-  # Set PORT to change the port.
+Endpoints:
+  GET  /health   status + available collections (no auth required)
+  POST /mcp      MCP Streamable HTTP endpoint (bearer token auth)
 
-Stdio usage:
-  python mcp/deeplore_server.py --stdio
-  # No auth. For local MCP clients only.
-
-Client config (HTTP):
+Client config:
   {
     "mcpServers": {
       "deeplore": {
         "url": "https://your-host/mcp",
-        "headers": { "Authorization": "Bearer YOUR_DEEPLORE_API_KEY" }
+        "headers": { "Authorization": "Bearer your-secret" }
       }
     }
   }
 
-Client config (stdio, local only):
-  {
-    "mcpServers": {
-      "deeplore": {
-        "command": "python3",
-        "args": ["/path/to/deeplore/mcp/deeplore_server.py", "--stdio"],
-        "env": { "OPENROUTER_API_KEY": "sk-or-..." }
-      }
-    }
-  }
+Environment variables:
+  OPENROUTER_API_KEY   required — used to call the LLM for answer composition
+  DEEPLORE_API_KEY     recommended — bearer token for auth (server is open if unset)
+  PORT                 optional — defaults to 8000
 """
 
-import asyncio
 import contextlib
 import os
 import sys
@@ -47,7 +33,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import uvicorn
 from mcp.server.lowlevel import Server
-from mcp.server.stdio import stdio_server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp import types
 from starlette.applications import Starlette
@@ -59,13 +44,11 @@ from starlette.routing import Mount, Route
 
 from core.collection import Collection
 
-# Config
 API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
-DEEPLORE_API_KEY = os.environ.get("DEEPLORE_API_KEY", "")  # Bearer token for HTTP auth
+DEEPLORE_API_KEY = os.environ.get("DEEPLORE_API_KEY", "")
 PORT = int(os.environ.get("PORT", 8000))
 PROJECTS_DIR = str(Path(__file__).parent.parent / "projects")
 
-# Collection cache
 _collections: dict[str, Collection] = {}
 
 
@@ -79,7 +62,6 @@ def get_collection(name: str) -> Collection:
     return _collections[name]
 
 
-# MCP server (transport-agnostic)
 server = Server("deeplore")
 
 
@@ -146,25 +128,17 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
     raise ValueError(f"Unknown tool: {name}")
 
 
-# Bearer auth middleware (only active when DEEPLORE_API_KEY is set)
 class BearerAuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
-        if not DEEPLORE_API_KEY:
-            return await call_next(request)  # Auth disabled
-
-        # Health check bypasses auth
-        if request.url.path == "/health":
+        if not DEEPLORE_API_KEY or request.url.path == "/health":
             return await call_next(request)
-
         auth = request.headers.get("Authorization", "")
         if not auth.lower().startswith("bearer ") or auth[7:] != DEEPLORE_API_KEY:
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
-
         return await call_next(request)
 
 
-# HTTP app
-def build_http_app() -> Starlette:
+def build_app() -> Starlette:
     session_manager = StreamableHTTPSessionManager(app=server, stateless=True)
 
     async def handle_mcp(request: Request) -> Response:
@@ -192,18 +166,8 @@ def build_http_app() -> Starlette:
     )
 
 
-# Stdio transport (local only)
-async def run_stdio():
-    async with stdio_server() as (read, write):
-        await server.run(read, write, server.create_initialization_options())
-
-
 if __name__ == "__main__":
-    if "--stdio" in sys.argv:
-        asyncio.run(run_stdio())
-    else:
-        app = build_http_app()
-        print(f"Deeplore MCP server starting on port {PORT}")
-        print(f"Collections: {', '.join(available_collections()) or 'none indexed yet'}")
-        print(f"Auth: {'enabled' if DEEPLORE_API_KEY else 'disabled (set DEEPLORE_API_KEY to enable)'}")
-        uvicorn.run(app, host="0.0.0.0", port=PORT)
+    print(f"Deeplore MCP server starting on port {PORT}")
+    print(f"Collections: {', '.join(available_collections()) or 'none indexed yet'}")
+    print(f"Auth: {'enabled' if DEEPLORE_API_KEY else 'disabled (set DEEPLORE_API_KEY to enable)'}")
+    uvicorn.run(build_app(), host="0.0.0.0", port=PORT)
