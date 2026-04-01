@@ -15,7 +15,9 @@ build/
 data/
 storage/
 
-# Projects (personal collections, gitignored — see projects/.gitkeep)
+# Personal project configs — only the example (iliad.yaml) is tracked
+projects/*.yaml
+!projects/iliad.yaml
 
 # OS
 .DS_Store
