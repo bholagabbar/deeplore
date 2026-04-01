@@ -1,8 +1,10 @@
 # Deeplore
 
-**Self-hosted RAG and MCP server for lectures and course material. Index once, query from any MCP client as a native tool.**
+**Self-hosted RAG-powered knowledge base built for depth, served over MCP.**
 
-Deeplore is built for knowledge that lives in lectures, talks, and dense reference material. It indexes structured notes and verbatim transcripts as separate retrieval layers, fuses results across both, and exposes each collection as an MCP tool for direct integration with any AI client. Answers are more grounded in the source than standard chunk retrieval.
+Keeping a knowledge base current and having it plug cleanly into any AI-powered system is harder than it should be. Deeplore is an attempt to bridge that gap.
+
+It indexes structured notes and verbatim transcripts as separate layers, fuses them at query time, and exposes each project as a native MCP tool. Feed it expert talks, seminar series, or your own notes. Once indexed, answers come from what the source actually says, not what an LLM approximates from training data.
 
 [See the architecture.](#architecture)
 
