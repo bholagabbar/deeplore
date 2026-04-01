@@ -6,22 +6,36 @@ from core.ingestion import CollectionConfig
 from core.retrieval import RetrievalResult
 
 
-ANSWER_PROMPT = """## Lecture Context (themes of most relevant lectures)
+BASE_PROMPT = """You are answering a question using the source material below.
+
+Rules:
+- Answer directly and confidently. The answer should read as authoritative knowledge, not a guided tour of sources.
+- Do not say "In Lecture X..." or "According to..." or "The source mentions..." inline. Just answer.
+- Ground every claim in the retrieved material. Do not speculate beyond it.
+- Write in flowing prose. No bullet points unless the question explicitly calls for a list.
+- Be precise. One sharp answer beats a long hedged one.
+- At the end, add a single Sources line citing the relevant lectures or sections by name. Keep it brief.
+
+{persona}"""
+
+
+ANSWER_PROMPT = """## Source Material
+
+### Relevant Themes
 {themes}
 
-## Relevant Teaching (from structured notes)
+### Notes
 {sections}
 
-## Verbatim Transcript (speaker's actual words)
+### Verbatim Transcript
 {verbatim}
 
 ---
 Question: {query}
 
-{persona}
+{base_instructions}
 
-Important: End every answer with exactly this line:
-— 📚 deeplore (grounded in {collection_name} notes + transcripts)"""
+Sources line format: Sources: [Title or Lecture reference, ...]"""
 
 
 def compose_answer(
@@ -31,17 +45,17 @@ def compose_answer(
     llm: OpenAILike,
 ) -> str:
     themes_text = "\n\n".join([
-        f"**{doc['title']}** ({doc['date']})\n{doc['summary']}"
+        f"{doc['title']} ({doc['date']})\n{doc['summary']}"
         for doc in result.themes
     ])
 
     sections_text = "\n\n---\n\n".join([
-        f"From **{n.metadata.get('title', 'Unknown')}**:\n{n.text}"
+        f"{n.metadata.get('title', 'Unknown')}:\n{n.text}"
         for n in result.sections
     ])
 
     verbatim_text = "\n\n---\n\n".join([
-        f"From **{n.metadata.get('title', 'Unknown')}** (transcript):\n{n.text}"
+        f"{n.metadata.get('title', 'Unknown')}:\n{n.text}"
         for n in result.verbatim
     ])
 
@@ -49,13 +63,14 @@ def compose_answer(
         sections_text = "(No specific sections retrieved)"
         verbatim_text = "(No transcript sections retrieved)"
 
+    base_instructions = BASE_PROMPT.format(persona=config.persona.strip())
+
     prompt = ANSWER_PROMPT.format(
         themes=themes_text or "(No themes found)",
         sections=sections_text,
         verbatim=verbatim_text,
         query=query,
-        persona=config.persona,
-        collection_name=config.display_name,
+        base_instructions=base_instructions,
     )
 
     answer_llm = OpenAILike(

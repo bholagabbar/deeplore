@@ -59,9 +59,9 @@ To add your own collection, swap in any YouTube playlist URL, pick a collection 
 **Question:** *What is the significance of Achilles' withdrawal from battle, and how does it reshape the war?*
 
 **Deeplore answer:**
-> Schmid frames Achilles' withdrawal as the structural engine of the entire Iliad. In Lecture 1, he emphasizes that *menis*, the opening word of the epic, is not ordinary anger but a divine, consuming wrath that sets a chain of causation in motion. Achilles withdraws not from cowardice but from wounded honor: Agamemnon's seizure of Briseis is a public humiliation that strips him of the material proof of his valor. Without Achilles, the Greeks are exposed. In Lectures 9 through 11, Schmid traces how the battlefield reversal (Hector's aristeia, the breaching of the Greek wall, the burning of the ships) is directly Achilles' absence made visible. The war does not pause; it bleeds. Every Greek death after Book I is, in some sense, Achilles' responsibility.
+> Achilles' withdrawal is the structural engine of the entire poem. *Menis*, the opening word, signals this from line one: not ordinary anger, but a divine, consuming wrath with consequences that cascade outward. The quarrel with Agamemnon is not a personality clash. It is a rupture in the honor economy that holds the Greek coalition together. Agamemnon takes Briseis, the material proof of Achilles' valor, and Achilles responds by removing the one force the Greeks cannot replace. What follows is not a war with a gap in it. It is a war that bleeds at the gap. Hector's aristeia, the breaching of the wall, the burning of the ships: all of it is Achilles' absence made visible. Every Greek death after Book I carries his fingerprints. The withdrawal is simultaneously the most heroic and the most catastrophic act in the poem, and Homer refuses to let either reading cancel the other.
 >
-> *Sources: [Lecture 1 (menis, Book I), Lectures 9-11 (Greek reversal, Books VIII-XII)]*
+> Sources: [Book I (menis, quarrel with Agamemnon), Books VIII-XII (Greek reversal, Hector's aristeia)]
 
 A raw LLM gives you a Wikipedia summary. Deeplore gives you the specific framing from the lectures, grounded in the source.
 
