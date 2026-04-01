@@ -24,3 +24,4 @@ projects/*.yaml
 *.swp
 !data/iliad/
 !data/iliad/**
+.env.docker
