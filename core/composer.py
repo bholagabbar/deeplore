@@ -19,6 +19,24 @@ Rules:
 {persona}"""
 
 
+ANSWER_PROMPT_WITH_GRAPH = """## Source Material
+
+{graph_section}### Relevant Themes
+{themes}
+
+### Notes
+{sections}
+
+### Verbatim Transcript
+{verbatim}
+
+---
+Question: {query}
+
+{base_instructions}
+
+Sources line format: Sources: [Title or Lecture reference, ...]"""
+
 ANSWER_PROMPT = """## Source Material
 
 ### Relevant Themes
@@ -65,13 +83,26 @@ def compose_answer(
 
     base_instructions = BASE_PROMPT.format(persona=config.persona.strip())
 
-    prompt = ANSWER_PROMPT.format(
-        themes=themes_text or "(No themes found)",
-        sections=sections_text,
-        verbatim=verbatim_text,
-        query=query,
-        base_instructions=base_instructions,
-    )
+    graph_context = getattr(result, "graph_context", "")
+
+    if graph_context:
+        graph_section = f"## Knowledge Graph Context\n{graph_context}\n\n"
+        prompt = ANSWER_PROMPT_WITH_GRAPH.format(
+            graph_section=graph_section,
+            themes=themes_text or "(No themes found)",
+            sections=sections_text,
+            verbatim=verbatim_text,
+            query=query,
+            base_instructions=base_instructions,
+        )
+    else:
+        prompt = ANSWER_PROMPT.format(
+            themes=themes_text or "(No themes found)",
+            sections=sections_text,
+            verbatim=verbatim_text,
+            query=query,
+            base_instructions=base_instructions,
+        )
 
     answer_llm = OpenAILike(
         model=config.llm_answer_model,

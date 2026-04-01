@@ -1,5 +1,7 @@
 # core/indexing.py
+import asyncio
 import os
+import re
 import json
 import sqlite3
 import time
@@ -240,3 +242,111 @@ Summary:"""
         transcript_coll = self.chroma_client.get_or_create_collection("transcripts")
         transcript_vector_store = ChromaVectorStore(chroma_collection=transcript_coll)
         self.transcript_index = VectorStoreIndex.from_vector_store(transcript_vector_store)
+
+
+class GraphIndexer:
+    """Wraps LightRAG for graph extraction and context retrieval (NOT answer generation)."""
+
+    def __init__(self, config: CollectionConfig, api_key: str):
+        self.config = config
+        self.api_key = api_key
+        self.working_dir = os.path.join(config.storage_dir, "lightrag")
+        self._rag = None
+
+    def _ensure_rag(self):
+        """Lazily initialize LightRAG instance."""
+        if self._rag is not None:
+            return
+
+        try:
+            from lightrag import LightRAG, QueryParam
+            from lightrag.llm.openai import openai_complete_if_cache, openai_embed
+            from lightrag.utils import EmbeddingFunc
+        except ImportError as exc:
+            raise ImportError(
+                "lightrag-hku is required for graph features. "
+                "Run: pip install lightrag-hku"
+            ) from exc
+
+        os.makedirs(self.working_dir, exist_ok=True)
+
+        api_key = self.api_key
+        llm_model = self.config.llm_model
+        embedding_model = self.config.embedding_model
+        embedding_dim = self.config.embedding_dim
+
+        async def llm_func(prompt, system_prompt=None, history_messages=None, **kwargs):
+            return await openai_complete_if_cache(
+                llm_model,
+                prompt,
+                system_prompt=system_prompt,
+                history_messages=history_messages or [],
+                api_key=api_key,
+                base_url="https://openrouter.ai/api/v1",
+                **kwargs,
+            )
+
+        async def embed_func(texts):
+            return await openai_embed(
+                texts,
+                model=embedding_model,
+                api_key=api_key,
+                base_url="https://openrouter.ai/api/v1",
+            )
+
+        self._rag = LightRAG(
+            working_dir=self.working_dir,
+            llm_model_func=llm_func,
+            embedding_func=EmbeddingFunc(
+                embedding_dim=embedding_dim,
+                max_token_size=8192,
+                func=embed_func,
+            ),
+        )
+
+    async def build(self, docs: list) -> None:
+        """Insert all docs into LightRAG for graph extraction."""
+        self._ensure_rag()
+        texts = []
+        for doc in docs:
+            doc_id = doc.metadata.get("doc_id", "")
+            prefix = f"[DOC: {doc_id}] " if doc_id else ""
+            texts.append(prefix + doc.text)
+
+        if texts:
+            await self._rag.ainsert(texts)
+
+    async def query_graph(self, query: str, mode: str = "hybrid") -> tuple:
+        """
+        Retrieve graph context without generating an answer.
+        Returns (graph_context: str, focus_doc_ids: list[str]).
+        Falls back to ("", []) if graph is not built or errors occur.
+        """
+        if not os.path.isdir(self.working_dir):
+            return ("", [])
+
+        # Check if graph has been built (at least one KV store file exists)
+        kv_file = os.path.join(self.working_dir, "kv_store_text_chunks.json")
+        if not os.path.isfile(kv_file):
+            return ("", [])
+
+        try:
+            self._ensure_rag()
+            from lightrag import QueryParam
+
+            result = await self._rag.aquery(
+                query,
+                param=QueryParam(mode=mode, only_need_context=True),
+            )
+
+            graph_context = result if isinstance(result, str) else str(result)
+
+            # Parse [DOC: ...] tags from context to extract focus doc IDs
+            focus_doc_ids = list(dict.fromkeys(
+                re.findall(r"\[DOC:\s*([^\]]+)\]", graph_context)
+            ))
+
+            return (graph_context, focus_doc_ids)
+        except Exception as exc:
+            print(f"[GraphIndexer] query_graph failed (non-fatal): {exc}")
+            return ("", [])

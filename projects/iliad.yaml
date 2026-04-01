@@ -14,6 +14,9 @@ reranker: cross-encoder/ms-marco-MiniLM-L-6-v2
 llm_model: anthropic/claude-3-5-haiku
 llm_answer_model: anthropic/claude-sonnet-4-5
 
+graph_enabled: false
+graph_query_mode: hybrid
+
 mcp_tool_name: ask_iliad
 mcp_description: "Query Homer's Iliad lecture series — themes, characters, passages, and literary analysis"
 

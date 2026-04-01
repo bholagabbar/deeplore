@@ -2,6 +2,7 @@
 # scripts/ingest.py
 """CLI to build indexes from raw data."""
 import argparse
+import asyncio
 import os
 import sys
 
@@ -9,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.ingestion import CollectionConfig, load_collection
-from core.indexing import CollectionIndexer
+from core.indexing import CollectionIndexer, GraphIndexer
 from llama_index.core import Settings
 
 
@@ -19,6 +20,12 @@ def main():
     parser.add_argument("--api-key", default=os.environ.get("OPENROUTER_API_KEY"),
                         help="OpenRouter API key")
     parser.add_argument("--projects-dir", default="projects", help="Projects directory")
+    parser.add_argument(
+        "--graph",
+        action="store_true",
+        default=False,
+        help="Build knowledge graph (LightRAG) from notes docs after vector index build",
+    )
     args = parser.parse_args()
 
     if not args.api_key:
@@ -38,6 +45,14 @@ def main():
 
     indexer = CollectionIndexer(config, args.api_key)
     indexer.build(notes_docs, transcript_docs)
+
+    if args.graph:
+        print("\nBuilding knowledge graph (LightRAG) from notes docs...")
+        print(f"  {len(notes_docs)} notes docs will be indexed (transcripts excluded)")
+        graph_indexer = GraphIndexer(config, args.api_key)
+        asyncio.run(graph_indexer.build(notes_docs))
+        print(f"Knowledge graph stored in: {config.storage_dir}/lightrag/")
+        print("To enable graph queries, set graph_enabled: true in your project YAML.")
 
     print(f"\nIngestion complete! Indexes stored in: {config.storage_dir}")
 
