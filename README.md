@@ -2,7 +2,7 @@
 
 **Self-hosted RAG and MCP server for lectures and course material. Index once, query from any MCP client as a native tool.**
 
-Deeplore is built for knowledge that lives in lectures, talks, and study sessions. It indexes structured notes and verbatim transcripts as separate retrieval layers, fuses results across both, and exposes each collection as an MCP tool for direct integration with any AI client.
+Deeplore is built for knowledge that lives in lectures, talks, and dense reference material. It indexes structured notes and verbatim transcripts as separate retrieval layers, fuses results across both, and exposes each collection as an MCP tool for direct integration with any AI client. Answers are more grounded in the source than standard chunk retrieval.
 
 [See how it's designed.](#design)
 
