@@ -42,7 +42,7 @@ docker compose up          # includes reranker sidecar (recommended)
 # or: python mcp/deeplore_server.py
 ```
 
-The server is now running on port **5673**. `GET /health` returns status and available projects. `POST /mcp` is the MCP endpoint.
+The server is now running on port **5673**. `GET /health` returns status and available projects. `POST /mcp/` is the MCP endpoint.
 
 Once running, check health and query via CLI:
 
@@ -151,6 +151,12 @@ Deeplore runs as an HTTP server using the Streamable HTTP transport (MCP spec 20
 # With Docker (recommended — includes reranker sidecar)
 docker compose up
 
+# Note: on first run the reranker container downloads the cross-encoder model from HuggingFace.
+# If it fails with "Header etag is missing" (HF rate limit), pre-download and seed the volume:
+#   python3 -c "from huggingface_hub import snapshot_download; snapshot_download('cross-encoder/ms-marco-MiniLM-L-6-v2', cache_dir='/tmp/hf-cache')"
+#   docker run --rm -v deeplore_reranker-cache:/data -v /tmp/hf-cache:/src alpine cp -r /src/models--cross-encoder--ms-marco-MiniLM-L-6-v2 /data/
+# Then re-run docker compose up.
+
 # Without Docker
 OPENROUTER_API_KEY=sk-or-... DEEPLORE_API_KEY=your-secret python mcp/deeplore_server.py
 ```
@@ -159,7 +165,7 @@ Endpoints:
 
 ```
 GET  /health   server status + available projects (no auth)
-POST /mcp      MCP Streamable HTTP (bearer token auth)
+POST /mcp/     MCP Streamable HTTP (bearer token auth)
 ```
 
 Client config:
@@ -168,7 +174,7 @@ Client config:
 {
   "mcpServers": {
     "deeplore": {
-      "url": "https://your-host/mcp",
+      "url": "https://your-host/mcp/",
       "headers": { "Authorization": "Bearer your-secret" }
     }
   }
@@ -179,7 +185,7 @@ Tools available after indexing:
 
 ```
 ask(collection, question)   query any project by name
-list_collections()          list all indexed projects
+list_projects()             list all indexed projects
 ```
 
 ---

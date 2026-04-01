@@ -92,7 +92,7 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         types.Tool(
-            name="list_collections",
+            name="list_projects",
             description="List all available Deeplore knowledge collections.",
             inputSchema={"type": "object", "properties": {}},
         ),
@@ -101,7 +101,7 @@ async def list_tools() -> list[types.Tool]:
 
 @server.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
-    if name == "list_collections":
+    if name == "list_projects":
         return [types.TextContent(type="text", text="\n".join(available_collections()))]
 
     if name == "ask":
