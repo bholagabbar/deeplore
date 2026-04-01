@@ -1,8 +1,13 @@
 # Deeplore
 
-**Self-hosted deep retrieval for lecture series and reference knowledge.**
+**A self-hosted RAG framework optimized for long-form spoken knowledge: lectures, talks, and study sessions.**
 
-Point it at a YouTube playlist. Get a RAG system that actually knows the material: grounded answers from the real source, with the speaker's actual words, not just keyword matches.
+Point it at a YouTube playlist. Get a grounded question-answering system that knows the material at the level of the source, not a summary. Connect it to Claude, ChatGPT, or any MCP-compatible client and query your knowledge base directly from your AI assistant.
+
+```bash
+# Ask Claude about your Iliad collection, right from Claude Desktop
+ask_iliad("What does Schmid say about Achilles' relationship with Patroclus?")
+```
 
 ---
 
@@ -121,9 +126,38 @@ Each question is answered by deeplore (RAG) and a baseline LLM (no context). An 
 
 ---
 
+## MCP Integration
+
+Deeplore exposes every collection as an MCP tool, which means it plugs directly into Claude Desktop, ChatGPT, Cursor, or any other MCP-compatible client.
+
+Once indexed, your collection is available as a tool:
+
+```
+ask_iliad(question: str) -> str
+```
+
+Add it to your MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "deeplore": {
+      "command": "python3",
+      "args": ["/path/to/deeplore/mcp/deeplore_server.py"],
+      "env": { "OPENROUTER_API_KEY": "sk-or-..." }
+    }
+  }
+}
+```
+
+After that, Claude or ChatGPT can call your knowledge base as a native tool, the same way they call web search or code execution. Your lecture series becomes a first-class source of truth in your AI workflow.
+
+---
+
 ## Roadmap
 
 - [x] YouTube playlist ingestor (Apify-backed, idempotent)
+- [x] MCP server (plug into Claude Desktop, ChatGPT, Cursor)
 - [x] LLM-as-judge eval harness
 - [x] Docker Compose with TEI reranker (CPU-only)
 - [ ] PDF ingestor
