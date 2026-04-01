@@ -140,23 +140,11 @@ Your indexed collections are then available as native tool calls from any AI cli
 
 ---
 
-## Eval: RAG vs Baseline
+## Eval
+
+LLM-as-judge eval harness is included but still a work in progress. Each question is answered by deeplore and a baseline LLM with no context; a judge scores both and picks a winner.
 
 ```bash
+# TODO: wire up Collection.load before running
 python scripts/eval.py --collection iliad --questions eval/iliad_questions.yaml
 ```
-
-Each question is answered by deeplore (RAG) and a baseline LLM with no context. An LLM judge scores both on groundedness, specificity, and accuracy and picks a winner. The output is a summary table showing where the gap is largest.
-
----
-
-## Roadmap
-
-- [x] YouTube playlist ingestor (Apify-backed, idempotent)
-- [x] MCP server
-- [x] LLM-as-judge eval harness
-- [x] Docker Compose with TEI reranker (CPU-only)
-- [ ] PDF ingestor
-- [ ] Web / URL ingestor
-- [ ] Podcast ingestor (Whisper transcription)
-- [ ] Evaluation leaderboard
