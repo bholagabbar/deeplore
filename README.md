@@ -4,7 +4,7 @@
 
 Keeping a knowledge base current and having it plug cleanly into any AI-powered system is harder than it should be. Deeplore is an attempt to bridge that gap.
 
-It indexes structured notes and verbatim transcripts as separate layers, fuses them at query time, and exposes each project as a native MCP tool. Feed it expert talks, seminar series, or your own notes. Once indexed, answers come from what the source actually says, not what an LLM approximates from training data.
+It runs an optimized RAG pipeline over structured notes and transcripts to surface the most relevant context, and exposes each project as a native MCP tool. Feed it expert talks, seminar series, or your own notes. Once indexed, answers come from what the source actually says, not what an LLM approximates from training data.
 
 [See the architecture.](#architecture)
 
