@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-Sync Vedanta meeting notes + transcripts from Granola into data/vedanta/raw/.
-Runs daily at 2 AM ET via cron.
+Sync meeting notes and transcripts from Granola into a local collection directory.
 
-Pulls from two Granola folders:
-  - Vedanta World Lectures (d9d687a8-6743-4cff-ac45-269745fa251f)
-  - NY VS Lectures        (cf8edb9c-98b5-4567-ad53-f9b847accf56)
+Configuration via environment variables:
+  GRANOLA_FOLDER_ID     Granola folder UUID to sync from (required)
+  GRANOLA_COLLECTION    Collection name / output directory under data/ (required)
+  GRANOLA_DAYS_BACK     How many days back to scan (default: 60)
 
-Deduplication: filenames are <meeting_id>.json — already-synced meetings are skipped.
+Output: data/<GRANOLA_COLLECTION>/raw/<meeting_id>.json
 
 Each file schema:
   meeting_id, title, folder_key, collection, date, number, notes, transcript, pulled_at
+
+Deduplication: filenames are <meeting_id>.json — already-synced meetings are skipped.
 """
 
 import json
@@ -23,18 +25,7 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).parent
 REPO_ROOT = SCRIPT_DIR.parent
-RAW_DIR = REPO_ROOT / "data" / "vedanta" / "raw"
 MCPORTER_CWD = Path.home() / ".openclaw" / "workspace"
-
-# Granola folder IDs → local folder_key
-FOLDERS = {
-    "d9d687a8-6743-4cff-ac45-269745fa251f": "vedanta_world",
-}
-
-COLLECTION_MAP = {
-    "vedanta_world": "vedanta_world_lectures",
-    "vedanta_ny":    "vedanta_ny_lectures",
-}
 
 
 def run_mcporter(args: list[str]) -> str:
@@ -85,35 +76,38 @@ def get_meeting_transcript(meeting_id: str) -> str:
 
 
 def extract_number(title: str) -> int:
-    m = re.search(r"\bVT\s+(\d+)\b", title, re.IGNORECASE)
+    m = re.search(r"\b(\d+)\b", title)
     return int(m.group(1)) if m else 0
 
 
 def main():
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
-    existing_ids = {f.stem for f in RAW_DIR.glob("*.json")}
+    folder_id  = os.environ.get("GRANOLA_FOLDER_ID", "").strip()
+    collection = os.environ.get("GRANOLA_COLLECTION", "").strip()
+    days_back  = int(os.environ.get("GRANOLA_DAYS_BACK", "60"))
 
-    # Scan last 60 days — wide enough to catch gaps without fetching everything
-    now = datetime.now(timezone.utc)
-    start = now - timedelta(days=60)
+    if not folder_id or not collection:
+        print("Error: GRANOLA_FOLDER_ID and GRANOLA_COLLECTION must be set.", file=sys.stderr)
+        sys.exit(1)
 
-    all_new = []
-    for folder_id, folder_key in FOLDERS.items():
-        meetings = list_folder_meetings(folder_id, start, now)
-        new = [m for m in meetings if m["id"] not in existing_ids]
-        print(f"{folder_key}: {len(meetings)} meetings in range, {len(new)} new")
-        for m in new:
-            m["folder_key"] = folder_key
-        all_new.extend(new)
+    raw_dir = REPO_ROOT / "data" / collection / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    existing_ids = {f.stem for f in raw_dir.glob("*.json")}
 
-    if not all_new:
+    now   = datetime.now(timezone.utc)
+    start = now - timedelta(days=days_back)
+
+    meetings = list_folder_meetings(folder_id, start, now)
+    new = [m for m in meetings if m["id"] not in existing_ids]
+    print(f"{collection}: {len(meetings)} meetings in range, {len(new)} new")
+
+    if not new:
         print("Nothing to sync.")
         return
 
     synced = errors = 0
-    for meeting in all_new:
+    for meeting in new:
         mid = meeting["id"]
-        print(f"  → [{meeting['folder_key']}] {meeting['title']}")
+        print(f"  -> {meeting['title']}")
 
         notes      = get_meeting_notes(mid)
         transcript = get_meeting_transcript(mid)
@@ -123,12 +117,11 @@ def main():
             errors += 1
             continue
 
-        folder_key = meeting["folder_key"]
         record = {
             "meeting_id":  mid,
             "title":       meeting["title"],
-            "folder_key":  folder_key,
-            "collection":  COLLECTION_MAP.get(folder_key, folder_key),
+            "folder_key":  folder_id,
+            "collection":  collection,
             "date":        meeting["date"],
             "number":      extract_number(meeting["title"]),
             "notes":       notes,
@@ -136,7 +129,7 @@ def main():
             "pulled_at":   datetime.now(timezone.utc).isoformat(),
         }
 
-        out = RAW_DIR / f"{mid}.json"
+        out = raw_dir / f"{mid}.json"
         out.write_text(json.dumps(record, indent=2, ensure_ascii=False))
         print(f"    Saved {out.name}")
         synced += 1
