@@ -4,7 +4,7 @@
 
 Deeplore is built for knowledge that lives in lectures, talks, and dense reference material. It indexes structured notes and verbatim transcripts as separate retrieval layers, fuses results across both, and exposes each collection as an MCP tool for direct integration with any AI client. Answers are more grounded in the source than standard chunk retrieval.
 
-[See how it's designed.](#design)
+[See how it works.](#how-it-works)
 
 ```bash
 # Once indexed, available as a native tool call
@@ -67,69 +67,62 @@ A raw LLM gives you a Wikipedia summary. Deeplore gives you the specific framing
 
 ---
 
-## Design
+## How It Works
+
+Most RAG systems do one thing: split documents into chunks, embed them, and retrieve the top-K closest chunks to the query. This works for factual lookup. It fails for learning material, where the answer lives across an argument that spans a full lecture.
+
+Deeplore runs three retrieval layers and fuses the results:
+
+**1. Theme retrieval.** Before looking at any chunk, a document-level summary index identifies which lectures are most relevant to the query. This prevents retrieving isolated fragments from irrelevant lectures, a core failure mode of naive RAG.
+
+**2. Section retrieval with auto-merging.** Notes are chunked at three levels: full lecture (2048 tokens), section (512 tokens), sentence (128 tokens). When multiple sentence-level chunks from the same section score well, the retriever automatically promotes to the full section. This preserves the argument, not just the fragment. A question about the Embassy scene in Book IX gets the whole scene, not three disconnected sentences.
+
+**3. Verbatim window retrieval.** Transcripts are indexed separately from notes. Each chunk stores a sentence window of plus or minus 3 sentences as metadata. On retrieval, the window replaces the chunk, giving the answer the speaker's actual words with surrounding context.
+
+All retrieved nodes are then reranked by a cross-encoder, which re-scores every candidate against the actual query. Vector cosine similarity is a blunt instrument. Cross-encoder reranking is surgical.
+
+The final answer is composed from all three layers: the lecture's theme, the section's argument, and the speaker's verbatim words, synthesized by an LLM with a persona tuned for the collection.
 
 ```
-                        ┌─────────────────────────────────────┐
-                        │           Ingest Pipeline            │
-                        │                                      │
-                        │  YouTube / Granola / PDF / ...       │
-                        │         ↓              ↓             │
-                        │   Structured Notes   Transcript      │
-                        │         ↓              ↓             │
-                        │  Summary + Hier.   Sentence Window   │
-                        │      Index             Index         │
-                        └──────────────┬──────────────────────┘
-                                       │
-                              ┌────────▼────────┐
-                              │      Query      │
-                              └────────┬────────┘
-                                       │
-                    ┌──────────────────┼──────────────────┐
-                    ↓                  ↓                  ↓
-             Theme retrieval    Section retrieval   Verbatim retrieval
-             (which lectures    (auto-merging       (sentence window
-              are relevant?)     hierarchical)       from transcript)
-                    └──────────────────┬──────────────────┘
-                                       │
-                              ┌────────▼────────┐
-                              │  Cross-encoder  │
-                              │    Reranker     │
-                              └────────┬────────┘
-                                       │
-                              ┌────────▼────────┐
-                              │  Composed Answer │
-                              │  (LLM + persona) │
-                              └────────┬────────┘
-                                       │
-                              ┌────────▼────────┐
-                              │   MCP Tool       │
-                              │  ask_<collection>│
-                              └─────────────────┘
+  Query
+    │
+    ├── 1. Theme retrieval      which lectures are relevant? (document summaries)
+    │
+    ├── 2. Section retrieval    what does the source say? (hierarchical, auto-merging)
+    │        └── if multiple child chunks from the same section fire, promote to full section
+    │
+    └── 3. Verbatim retrieval   exact words? (sentence window from transcript)
+             └── returns matched chunk + surrounding context, not just the fragment
+
+  All results → cross-encoder reranker → composed answer (LLM + collection persona)
 ```
 
 <details>
-<summary><strong>Why each layer exists</strong></summary>
+<summary><strong>Why each design choice matters</strong></summary>
 
-**Two separate indexes per collection**
+**Why separate notes and transcripts?**
 
-Notes and transcripts serve different retrieval purposes. Notes contain the argument, the synthesis, the structured analysis. Transcripts contain the exact phrasing, the analogy the speaker reached for, the moment the point lands. Indexing them jointly degrades both. Indexing them separately means the retriever can pull the structured argument from notes and the verbatim confirmation from the transcript, then compose them together.
+Notes and transcripts serve different retrieval purposes. Notes are structured: they contain the argument, the key thinkers, the synthesis. Transcripts are raw: they contain the exact phrasing, the analogy the speaker reached for, the moment the argument lands. Indexing them separately means the retriever can find the structured argument from notes and the verbatim confirmation from the transcript, then compose them together. Indexing them jointly degrades both.
 
-**Three retrieval layers**
+**Why a document summary index?**
 
-A query about "Achilles and honor" should not just return three sentence fragments. It should know which lectures develop that theme, retrieve the section where the argument lives, and surface the speaker's actual words. Each layer does one of those jobs:
+Without it, a query about "the role of the gods" might retrieve fragments from 12 different lectures with no coherent signal about which ones actually develop that argument. The summary index acts as a coarse filter, scoring each lecture against the query at the topic level before any chunk-level retrieval happens. This alone eliminates most hallucination about lecture content.
 
-- Theme retrieval filters to the relevant lectures before any chunk-level search happens
-- Section retrieval uses hierarchical chunking with auto-merging: if multiple sentences from the same section score well, the retriever promotes to the full section
-- Verbatim retrieval stores a sentence window around each transcript chunk and swaps it in at retrieval time, so you get context, not just the matched sentence
+**Why hierarchical chunking with auto-merging?**
 
-**Cross-encoder reranking**
+Small chunks improve recall (they match specific phrases) but destroy coherence (the surrounding argument is gone). Large chunks improve coherence but reduce recall. The hierarchical approach gets both: retrieve at the sentence level for precision, then promote to the section level when the evidence clusters. The AutoMergingRetriever does this automatically based on a threshold of child nodes firing from the same parent.
 
-Vector similarity is a blunt instrument. After retrieval, all candidates are re-scored by a cross-encoder that reads the query and the passage together. This step consistently surfaces the right passage over the merely semantically adjacent one.
+**Why sentence window instead of raw transcript chunks?**
 
-**Two LLMs**
+If you embed and retrieve a single sentence from a transcript, you get the sentence with no context. The sentence window stores the surrounding context as metadata and swaps it in at retrieval time. The embedding is still precise (single sentence). The answer has context (the surrounding window).
 
-A fast, cheap model handles summarization at ingest time. A stronger model handles answer composition at query time. The split keeps per-query cost low without touching answer quality.
+**Why cross-encoder reranking?**
+
+Embedding models produce vectors that capture general semantic similarity. A cross-encoder reads the query and the retrieved passage together and produces a relevance score specific to that pair. It is much slower (runs only on the top-K candidates, not the full index) but significantly more accurate for distinguishing "this passage is about Achilles' rage in the context of honor" from "this passage mentions Achilles and anger in a different context."
+
+**Why two LLMs?**
+
+A cheap, fast model handles document summarization at ingest time, a batch operation that runs once. A stronger model handles final answer composition at query time, which requires real reasoning over the retrieved context. The split keeps per-query cost low without touching answer quality.
 
 </details>
 
