@@ -2,9 +2,11 @@
 
 **Self-hosted RAG and MCP server for lectures and course material. Index once, query from any MCP client as a native tool.**
 
-Most RAG systems treat a document as a flat bag of chunks. Deeplore treats a lecture as two distinct knowledge layers: the structured analysis (notes) and the raw spoken source (transcript). It builds separate indexes for each, runs independent retrievers against both, and fuses the results before composing an answer. The output is grounded in the argument *and* the speaker's actual words, not just whichever chunk happened to score highest.
+Lectures and courses are dense with knowledge that generic RAG handles poorly. The argument spans a full session. The speaker's exact words matter. Context collapses when you chunk naively.
 
-Every collection is exposed as an MCP tool, so once indexed, your knowledge base is queryable from any MCP-compatible AI client as a native tool call. [See how it works.](#how-it-works)
+Deeplore ingests each collection as two separate layers: structured notes and the verbatim transcript. It builds independent indexes over both, retrieves from each in parallel, and fuses the results into a single grounded answer. You get the argument and the source, not just the closest chunk.
+
+Each collection is then served as an MCP tool, so your knowledge base is queryable as a native tool call from any AI client that supports MCP. [See how it works.](#how-it-works)
 
 ```bash
 # Once indexed, available as a tool in any MCP-compatible client
