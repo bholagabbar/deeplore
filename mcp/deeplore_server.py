@@ -21,7 +21,7 @@ Client config:
 Environment variables:
   OPENROUTER_API_KEY   required — used to call the LLM for answer composition
   DEEPLORE_API_KEY     recommended — bearer token for auth (server is open if unset)
-  PORT                 optional — defaults to 8000
+  PORT                 optional — defaults to 5673
 """
 
 import contextlib
@@ -46,7 +46,7 @@ from core.collection import Collection
 
 API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 DEEPLORE_API_KEY = os.environ.get("DEEPLORE_API_KEY", "")
-PORT = int(os.environ.get("PORT", 8000))
+PORT = int(os.environ.get("PORT", 5673))
 PROJECTS_DIR = str(Path(__file__).parent.parent / "projects")
 
 _collections: dict[str, Collection] = {}

@@ -16,12 +16,12 @@ services:
   deeplore:
     build: .
     ports:
-      - "9000:9000"
+      - "5673:5673"
     env_file:
       - .env
     environment:
       - RERANKER_URL=http://reranker:8080
-      - PORT=9000
+      - PORT=5673
     volumes:
       - ./data:/app/data
       - ./storage:/app/storage
