@@ -1,253 +1,189 @@
 # Deeplore
 
-**Deep retrieval for learning. Built for lectures, teachings, and reference knowledge.**
+**Self-hosted deep retrieval for lecture series and reference knowledge.**
 
-Deeplore is a self-hosted RAG system designed for learning material — lecture series, transcripts, books, and teachings. It retrieves answers that are genuinely grounded: contextually aware, multi-layered, and faithful to the source.
-
-Unlike general-purpose RAG, Deeplore is built around the insight that great answers need more than keyword retrieval. They need the document theme, the surrounding context, and the speaker's actual words — fused together.
+Point it at a YouTube playlist. Get a RAG system that actually knows the material — not just keyword matches, but grounded answers from the real source, with the speaker's actual words.
 
 ---
 
-## Example: Homer's Iliad Lecture Series
-
-The flagship collection is the **Alexander Schmid Iliad Lecture Series** — 33 YouTube lectures covering all 24 books of Homer's epic.
+## Quick Start
 
 ```bash
-# Query the Iliad collection
-mcporter call 'deeplore.ask(collection: "iliad", question: "What is the significance of Achilles'\'' withdrawal from battle?")'
+git clone https://github.com/bholagabbar/deeplore.git
+cd deeplore
+python -m venv .venv && source .venv/bin/activate
+pip install -e .
 
-# → Achilles' withdrawal (Books I–XIX) is the engine of the entire epic. Schmid reads the
-#   quarrel with Agamemnon not merely as a dispute over a prize (Briseis) but as a collision
-#   of two incompatible honor systems: Achilles' absolute, warrior-based timē versus
-#   Agamemnon's institutional authority as commander. When Agamemnon strips Achilles' prize,
-#   he attacks the only currency Achilles values — public recognition of excellence...
-#   — 📚 deeplore (grounded in iliad notes + transcripts)
-```
+cp .env.example .env
+# Add to .env:
+#   OPENROUTER_API_KEY=...
+#   APIFY_API_TOKEN=...   # free at https://console.apify.com (~714 videos free)
 
-More example queries:
+# Fetch transcripts + generate notes for a playlist
+python scripts/ingest_youtube.py \
+  --playlist "https://www.youtube.com/playlist?list=PLKdLUOouUfd5No6YtRq5X6IbrM1q8odKN" \
+  --collection iliad \
+  --series "Iliad"
 
-```bash
-# Thematic
-ask_iliad "How does the lecture series treat the tension between personal honor and collective duty?"
-ask_iliad "What role do the gods play in shaping human fate according to Schmid?"
-ask_iliad "How does Schmid read Hector as a foil to Achilles?"
+# Build the indexes
+python scripts/ingest.py --collection iliad
 
-# Factual
-ask_iliad "What happens in the embassy to Achilles in Book IX and why does he refuse?"
-ask_iliad "Describe the meeting between Priam and Achilles in Book XXIV."
-ask_iliad "What is the significance of the Catalogue of Ships in Book II?"
+# Query it
+python -c "
+from core.collection import Collection
+import os
+c = Collection.load('iliad', api_key=os.environ['OPENROUTER_API_KEY'])
+print(c.query('What does Schmid say about Achilles rage and its consequences for the Greeks?'))
+"
 ```
 
 ---
 
-## Collections
+## Example
 
-| Collection | Source | Docs | Description |
-|---|---|---|---|
-| **justice** | YouTube (12 lectures) | 12 | Justice — Michael Sandel, Harvard (flagship demo) |
-| vedanta | Granola (meeting notes) | 126+ | Vedanta teachings — Swami Parthasarathy |
-| **iliad** | YouTube (33 lectures) | 33 | Homer's Iliad — Alexander Schmid Lecture Series |
+**Collection:** Homer's Iliad — Alexander Schmid Lecture Series
 
-Each collection is independent: its own data, indexes, and persona. Add as many as you like.
+**Question:** *What is the significance of Achilles' withdrawal from battle, and how does it reshape the war?*
 
-### Adding a Collection from YouTube
+**Deeplore answer:**
+> Schmid frames Achilles' withdrawal as the structural engine of the entire Iliad. In Lecture 1, he emphasizes that *menis* — the opening word of the epic — is not ordinary anger but a divine, consuming wrath that sets a chain of causation in motion. Achilles withdraws not from cowardice but from wounded honor: Agamemnon's seizure of Briseis is a public humiliation that strips him of the material proof of his valor. Without Achilles, the Greeks are exposed. In Lectures 9–11, Schmid traces how the battlefield reversal — Hector's aristeia, the breaching of the Greek wall, the burning of the ships — is directly Achilles' absence made visible. The war does not pause; it bleeds. This is Schmid's key point: Homer doesn't let us forget that Achilles' choice has a body count. Every Greek death after Book I is, in some sense, Achilles' responsibility. The withdrawal is heroic self-assertion and catastrophic self-indulgence at the same time.
 
-```bash
-# 1. Fetch all transcripts + generate notes (idempotent — skips existing videos)
-python3 scripts/ingest_youtube.py \
-  --playlist "https://www.youtube.com/playlist?list=PLAYLIST_ID" \
-  --collection my_collection \
-  --series "My Series Name" \
-  --api-key $OPENROUTER_API_KEY
-# Creates data/my_collection/raw/<video_id>.json for each video.
-# Transcripts via yt-dlp (free). Notes via OpenRouter LLM (~$0.001/video).
-
-# 2. Create a config file
-cp config/iliad.yaml config/my_collection.yaml
-# Edit: name, display_name, data_dir, storage_dir, persona
-
-# 3. Build the indexes
-python3 scripts/ingest.py --collection my_collection
-```
-
-**~30 minutes to add a new knowledge base.**
+Compare this to a generic LLM answer — which will give you a Wikipedia summary. Deeplore gives you Schmid's specific framing, lecture by lecture.
 
 ---
 
 ## How It Works
 
-Each query runs a three-layer retrieval pipeline:
+Three retrieval layers, fused and reranked:
 
 ```
 Query
-  │
-  ├── 1. Theme retrieval    → Which documents are relevant? (document-level summaries)
-  │
-  ├── 2. Section retrieval  → What does the source say? (auto-merging hierarchical chunks)
-  │        └── AutoMerger: if multiple child chunks from the same section fire → return full section
-  │
-  └── 3. Verbatim retrieval → What were the exact words? (sentence window from transcripts)
-           └── ±3 sentence window: returns chunk + surrounding context, not just the match
+  ├── Theme retrieval      → which lectures are relevant? (document-level summaries)
+  ├── Section retrieval    → what does the teaching say? (hierarchical chunks, auto-merged)
+  └── Verbatim retrieval   → what were the exact words? (sentence-window from transcript)
 
-All results → Reranked by cross-encoder → Composed into a single grounded answer
+All results → cross-encoder reranker → composed into a single grounded answer
 ```
+
+Generic RAG retrieves chunks. Deeplore retrieves *context* — the lecture's theme, the section's argument, and the speaker's actual words, all in one answer.
 
 ---
 
-## Data Format
-
-Every collection uses the same JSON schema:
-
-```json
-{
-  "id": "video_id_or_uuid",
-  "title": "Homer's Iliad Bk IX Pt I",
-  "series": "Iliad",
-  "number": 14,
-  "date": "2021-03-15",
-  "source": "youtube",
-  "notes": "## Summary\nBook IX opens with the Greek army in crisis...",
-  "transcript": "Welcome back everyone. Today we're diving into Book IX..."
-}
-```
-
-Notes and transcripts are indexed separately and retrieved independently — then composed together for the final answer.
-
----
-
-## MCP Interface
-
-Deeplore exposes a unified MCP server with two tools:
-
-```python
-ask(collection: str, question: str) -> str
-# Query any collection. Returns a grounded, persona-aware answer.
-
-list_collections() -> list[str]
-# List available collections.
-```
-
-Usage:
-```bash
-mcporter call 'deeplore.ask(collection: "iliad", question: "What is kleos?")'
-mcporter call 'deeplore.list_collections()'
-```
-
----
-
-## Evaluation
-
-Run the LLM-as-judge eval harness to benchmark RAG vs. baseline:
+## Add Your Own Collection
 
 ```bash
-python3 scripts/eval.py \
-  --collection iliad \
-  --questions eval/iliad_questions.yaml \
-  --output eval/results_iliad.json
+# 1. Ingest a playlist (idempotent — re-run to pick up new videos)
+python scripts/ingest_youtube.py \
+  --playlist "YOUR_PLAYLIST_URL" \
+  --collection my_collection \
+  --series "My Series"
+
+# 2. Create projects/my_collection.yaml (copy projects/iliad.yaml, update fields)
+
+# 3. Build indexes
+python scripts/ingest.py --collection my_collection
+
+# 4. Query
+python -c "
+from core.collection import Collection
+import os
+c = Collection.load('my_collection', api_key=os.environ['OPENROUTER_API_KEY'])
+print(c.query('your question here'))
+"
 ```
 
-Each question is answered by both the RAG pipeline and a baseline LLM (no context). A judge model scores both on **groundedness**, **specificity**, and **accuracy** (1–5 each). Results show where grounded retrieval wins over generic LLM answers.
+**Cost:** ~$0.007/video via Apify. A 30-lecture series costs under $0.25.
+
+### Updating when a playlist gets new videos
+
+The ingestor is idempotent — it skips videos already fetched. Just re-run both steps:
+
+```bash
+python scripts/ingest_youtube.py --playlist URL --collection my_collection --series "My Series"
+python scripts/ingest.py --collection my_collection
+```
 
 ---
 
-## Architecture
+## Eval: RAG vs Baseline
+
+Run the LLM-as-judge eval suite to see where deeplore beats a raw LLM:
+
+```bash
+python scripts/eval.py --collection iliad --questions eval/iliad_questions.yaml
+```
+
+Each question is answered by both deeplore (RAG) and a baseline LLM (no context). An LLM judge scores both on **groundedness**, **specificity**, and **accuracy** (1–5 each) and picks a winner.
+
+---
+
+<details>
+<summary><strong>Architecture</strong></summary>
 
 ```
 deeplore/
-├── config/                  # Per-collection YAML configs
-│   ├── iliad.yaml           #   Homer's Iliad — Schmid lectures (flagship)
-│   └── vedanta.yaml         #   Vedanta teachings
+├── projects/           # Collection configs (YAML) — iliad.yaml is the example
 ├── core/
-│   ├── ingestion.py         # Load + parse raw JSON into LlamaIndex Documents
-│   ├── indexing.py          # Build 3 indexes: summary, hierarchical, sentence-window
-│   ├── retrieval.py         # Retrieve from all 3, fuse, rerank
-│   ├── composer.py          # Assemble context + call LLM for final answer
-│   └── collection.py        # Public interface — ties it all together
+│   ├── ingestion.py    # Load + parse raw JSON into LlamaIndex Documents
+│   ├── indexing.py     # Build 3 indexes: summary, hierarchical, sentence-window
+│   ├── retrieval.py    # Retrieve from all 3, fuse, rerank
+│   ├── composer.py     # Assemble context + call LLM for final answer
+│   └── collection.py   # Public interface — ties it all together
 ├── mcp/
-│   └── deeplore_server.py   # Unified MCP server (all collections, one process)
-├── data/                    # Raw source documents per collection
-│   ├── iliad/raw/           #   <video_id>.json × 33
-│   └── vedanta/raw/         #   <meeting_id>.json × 126+
-├── storage/                 # Persisted ChromaDB indexes + docstore per collection
-├── eval/
-│   ├── justice_questions.yaml  # Eval questions for the Justice collection
-│   └── iliad_questions.yaml    # Eval questions for the Iliad collection
+│   └── server.py       # MCP server (all collections, one process)
+├── data/               # Raw source documents per collection (gitignored except iliad/)
+├── storage/            # Persisted ChromaDB indexes + docstore (gitignored)
 └── scripts/
-    ├── ingest.py            # Build vector indexes from raw data
-    ├── ingest_youtube.py    # Fetch + ingest a full YouTube playlist
-    ├── eval.py              # LLM-as-judge evaluation harness
-    └── sync_granola.py      # Sync notes + transcripts from a Granola folder
+    ├── ingest.py            # Build indexes from raw data
+    ├── ingest_youtube.py    # Fetch + parse any YouTube playlist into a collection
+    ├── sync_granola.py      # Sync meeting notes from Granola (personal use)
+    └── eval.py              # LLM-as-judge evaluation harness
 ```
 
-**Tech stack:** LlamaIndex · ChromaDB · OpenRouter · HuggingFace TEI (reranker) · MCP
+**Three indexes per collection:**
 
----
+| Index | What it stores | Retriever |
+|---|---|---|
+| Summary | One 3–5 sentence theme summary per document | DocumentSummaryIndex |
+| Hierarchical | Notes chunked at 3 levels (2048 / 512 / 128 tokens) | AutoMergingRetriever |
+| Sentence window | Transcript chunks + ±3 sentence context window | MetadataReplacementPostProcessor |
 
-## Installation
+**Tech stack:** LlamaIndex · ChromaDB · OpenRouter · HuggingFace TEI (reranker, CPU-only) · MCP
 
-### Bare metal (no reranker)
-```bash
-git clone <repo>
-cd deeplore
-python -m venv .venv && source .venv/bin/activate
-pip install -e .
-cp .env.example .env   # add OPENROUTER_API_KEY
-python scripts/ingest.py --collection iliad
-```
-
-### With Docker (reranker enabled)
-```bash
-cp .env.example .env   # add OPENROUTER_API_KEY
-docker compose up
-```
-The reranker sidecar (HuggingFace TEI, CPU-only) loads once and stays warm. No GPU required.
-
----
-
-## Collection Config Reference
-
+**Collection config** (`projects/iliad.yaml`):
 ```yaml
 name: iliad
 display_name: "Homer's Iliad — Alexander Schmid Lecture Series"
 data_dir: data/iliad/raw
 storage_dir: storage/iliad
-
-chunk_sizes: [2048, 512, 128]   # Hierarchical: full doc, section, sentence
-sentence_window_size: 3          # ±N sentences of context around transcript chunks
-similarity_top_k: 8              # Vector search candidates
-rerank_top_n: 4                  # Kept after cross-encoder reranking
-
+chunk_sizes: [2048, 512, 128]
+sentence_window_size: 3
+similarity_top_k: 8
+rerank_top_n: 4
 embedding_model: text-embedding-3-large
 llm_answer_model: anthropic/claude-sonnet-4-5
-
 mcp_tool_name: ask_iliad
 persona: |
-  You are an expert on Homer's Iliad and this lecture series by Alexander Schmid.
-  Answer questions directly and clearly, grounded in the lecture material...
+  You are an expert on Homer's Iliad and this lecture series.
+  Answer directly, grounded in the lectures. Reference specific books,
+  characters, and passages. Make the epic come alive.
 ```
 
----
-
-## Update a Collection When New Videos Drop
-
-The ingestor is idempotent — it skips videos already in `raw/`. Updating is just:
-
+**Docker (with reranker sidecar):**
 ```bash
-python3 scripts/ingest_youtube.py --playlist <URL> --collection iliad --series "Iliad" --api-key $OPENROUTER_API_KEY
-python3 scripts/ingest.py --collection iliad
+docker compose up
 ```
 
-Schedule this with cron to keep a collection current as a playlist grows.
+</details>
 
 ---
 
 ## Roadmap
 
-- [x] Unified MCP server (single process, all collections)
-- [x] Docker Compose with TEI reranker sidecar (CPU-only)
-- [x] Granola ingestor (sync meeting notes + transcripts by folder)
-- [x] YouTube playlist ingestor (yt-dlp captions + LLM notes)
-- [x] Evaluation harness (LLM-as-judge: groundedness, specificity, accuracy)
-- [ ] Web ingestor (fetch + clean URLs into collection)
+- [x] YouTube playlist ingestor (Apify-backed, idempotent)
+- [x] LLM-as-judge eval harness
+- [x] Docker Compose with TEI reranker (CPU-only)
 - [ ] PDF ingestor
-- [ ] Auto-scheduled collection sync
+- [ ] Web / URL ingestor
+- [ ] Podcast ingestor (Whisper transcription)
+- [ ] Evaluation leaderboard (track quality over time)

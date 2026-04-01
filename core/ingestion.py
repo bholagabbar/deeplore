@@ -30,7 +30,7 @@ class CollectionConfig:
     persona: str
 
     @classmethod
-    def load(cls, collection_name: str, config_dir: str = "config") -> "CollectionConfig":
+    def load(cls, collection_name: str, config_dir: str = "projects") -> "CollectionConfig":
         path = os.path.join(config_dir, f"{collection_name}.yaml")
         with open(path) as f:
             data = yaml.safe_load(f)

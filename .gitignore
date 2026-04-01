@@ -16,9 +16,9 @@ data/
 storage/
 
 # Projects (personal collections, gitignored — see projects/.gitkeep)
-projects/
-!projects/.gitkeep
 
 # OS
 .DS_Store
 *.swp
+!data/iliad/
+!data/iliad/**

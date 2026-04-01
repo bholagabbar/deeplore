@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--collection", required=True, help="Collection name (e.g. vedanta)")
     parser.add_argument("--api-key", default=os.environ.get("OPENROUTER_API_KEY"),
                         help="OpenRouter API key")
-    parser.add_argument("--config-dir", default="config", help="Config directory")
+    parser.add_argument("--config-dir", default="projects", help="Projects directory")
     args = parser.parse_args()
 
     if not args.api_key:
