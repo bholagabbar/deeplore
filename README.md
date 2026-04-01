@@ -16,7 +16,7 @@ It runs an optimized RAG pipeline over structured notes and transcripts to surfa
 git clone https://github.com/bholagabbar/deeplore.git
 cd deeplore
 python -m venv .venv && source .venv/bin/activate
-pip install -e .
+pip install -r requirements.txt
 
 cp .env.example .env
 # Fill in .env:
