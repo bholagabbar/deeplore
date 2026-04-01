@@ -1,12 +1,14 @@
 # Deeplore
 
-**A self-hosted RAG framework optimized for long-form spoken knowledge: lectures, talks, and study sessions.**
+**Multi-index RAG for lectures and talks. Indexes structured notes and verbatim transcripts separately, fuses retrieval across both, and serves collections as MCP tools.**
 
-Point it at a YouTube playlist. Get a grounded question-answering system that knows the material at the level of the source, not a summary. Connect it to Claude, ChatGPT, or any MCP-compatible client and query your knowledge base directly from your AI assistant. [See how it works.](#how-it-works)
+Most RAG systems treat a document as a flat bag of chunks. Deeplore treats a lecture as two distinct knowledge layers: the structured analysis (notes) and the raw spoken source (transcript). It builds separate indexes for each, runs independent retrievers against both, and fuses the results before composing an answer. The output is grounded in the argument *and* the speaker's actual words, not just whichever chunk happened to score highest.
+
+Every collection is exposed as an MCP tool, so once indexed, your knowledge base is queryable from any MCP-compatible AI client as a native tool call. [See how it works.](#how-it-works)
 
 ```bash
-# Ask Claude about your Iliad collection, right from Claude Desktop
-ask_iliad("What does Schmid say about Achilles' relationship with Patroclus?")
+# Once indexed, available as a tool in any MCP-compatible client
+ask_iliad("What is the significance of Achilles' withdrawal from battle?")
 ```
 
 ---
