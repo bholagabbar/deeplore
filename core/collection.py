@@ -20,9 +20,9 @@ class Collection:
         self._retriever: CollectionRetriever | None = None
 
     @classmethod
-    def load(cls, collection_name: str, api_key: str, config_dir: str = "config") -> "Collection":
+    def load(cls, collection_name: str, api_key: str, projects_dir: str = "projects") -> "Collection":
         """Load a collection from existing indexes."""
-        config = CollectionConfig.load(collection_name, config_dir)
+        config = CollectionConfig.load(collection_name, projects_dir)
         coll = cls(config, api_key)
         coll.indexer.load()
 

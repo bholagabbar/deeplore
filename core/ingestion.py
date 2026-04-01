@@ -30,12 +30,12 @@ class CollectionConfig:
     persona: str
 
     @classmethod
-    def load(cls, collection_name: str, config_dir: str = "projects") -> "CollectionConfig":
-        path = os.path.join(config_dir, f"{collection_name}.yaml")
+    def load(cls, collection_name: str, projects_dir: str = "projects") -> "CollectionConfig":
+        path = os.path.join(projects_dir, f"{collection_name}.yaml")
         with open(path) as f:
             data = yaml.safe_load(f)
         # Resolve relative paths against the repo root (parent of config_dir)
-        repo_root = os.path.dirname(os.path.abspath(config_dir))
+        repo_root = os.path.dirname(os.path.abspath(projects_dir))
         for key in ("data_dir", "storage_dir"):
             if not os.path.isabs(data[key]):
                 data[key] = os.path.join(repo_root, data[key])
