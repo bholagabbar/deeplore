@@ -1,13 +1,14 @@
 services:
   reranker:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.5
+    platform: linux/amd64
     command: --model-id cross-encoder/ms-marco-MiniLM-L-6-v2 --port 8080
     ports:
       - "8080:8080"
     volumes:
       - reranker-cache:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      test: ["CMD", "bash", "-c", "printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n' | bash -c 'cat > /dev/tcp/localhost/8080' 2>/dev/null && exit 0 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
