@@ -28,6 +28,8 @@ class CollectionConfig:
     mcp_description: str
     persona: str
     embedding_dim: int = 1536
+    graph_enabled: bool = False
+    graph_query_mode: str = "hybrid"
 
     @classmethod
     def load(cls, collection_name: str, projects_dir: str = "projects") -> "CollectionConfig":
