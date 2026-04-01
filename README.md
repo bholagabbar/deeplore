@@ -53,7 +53,7 @@ Once running, check health and query via CLI:
 curl -s http://localhost:5673/health
 # {"status":"ok","collections":["iliad"],"auth":false}
 
-# Using mcpc (npm install -g @apify/mcpc) — universal CLI MCP client
+# Using mcpc (npm install -g @apify/mcpc  # github.com/apify/mcpc) — universal CLI MCP client
 mcpc http://localhost:5673 tools-list
 mcpc http://localhost:5673 tools-call ask collection:=iliad question:="What is the significance of Achilles' withdrawal from battle?"
 ```
