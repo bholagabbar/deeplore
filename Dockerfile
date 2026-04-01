@@ -7,4 +7,6 @@ RUN pip install -e .
 
 COPY . .
 
+EXPOSE 9000
+
 CMD ["python", "mcp/deeplore_server.py"]

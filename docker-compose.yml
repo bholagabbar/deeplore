@@ -21,10 +21,11 @@ services:
       - .env
     environment:
       - RERANKER_URL=http://reranker:8080
+      - PORT=9000
     volumes:
       - ./data:/app/data
       - ./storage:/app/storage
-      - ./config:/app/config
+      - ./projects:/app/projects
     depends_on:
       reranker:
         condition: service_healthy

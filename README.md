@@ -125,7 +125,13 @@ A cheap, fast model handles document summarization at ingest time, a batch opera
 Deeplore runs as an HTTP server using the Streamable HTTP transport (MCP spec 2025-03-26). Every indexed collection is exposed as a tool, accessible from any MCP client.
 
 ```bash
+# With Docker (includes reranker sidecar)
+cp .env.example .env  # set OPENROUTER_API_KEY and DEEPLORE_API_KEY
+docker compose up
+
+# Without Docker
 OPENROUTER_API_KEY=sk-or-... DEEPLORE_API_KEY=your-secret python mcp/deeplore_server.py
+
 # GET  /health  — status + available collections (no auth)
 # POST /mcp     — MCP endpoint (bearer token auth)
 ```
