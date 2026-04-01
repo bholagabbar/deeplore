@@ -2,7 +2,7 @@
 
 **Self-hosted deep retrieval for lecture series and reference knowledge.**
 
-Point it at a YouTube playlist. Get a RAG system that actually knows the material — not just keyword matches, but grounded answers from the real source, with the speaker's actual words.
+Point it at a YouTube playlist. Get a RAG system that actually knows the material: grounded answers from the real source, with the speaker's actual words, not just keyword matches.
 
 ---
 
@@ -16,165 +16,108 @@ pip install -e .
 
 cp .env.example .env
 # Add to .env:
-#   OPENROUTER_API_KEY=...
-#   APIFY_API_TOKEN=...   # free at https://console.apify.com (~714 videos free)
+#   OPENROUTER_API_KEY=sk-or-...
+#   APIFY_API_TOKEN=...       # free at https://console.apify.com (~714 videos free)
+```
 
-# Fetch transcripts + generate notes for a playlist
+The repo ships with Homer's Iliad (Alexander Schmid lecture series) as the example collection. To run it:
+
+```bash
+# Step 1: fetch transcripts + generate notes (32 lectures, ~$0.22 via Apify)
 python scripts/ingest_youtube.py \
   --playlist "https://www.youtube.com/playlist?list=PLKdLUOouUfd5No6YtRq5X6IbrM1q8odKN" \
   --collection iliad \
   --series "Iliad"
 
-# Build the indexes
+# Step 2: build the indexes
 python scripts/ingest.py --collection iliad
 
-# Query it
+# Step 3: query
 python -c "
 from core.collection import Collection
 import os
 c = Collection.load('iliad', api_key=os.environ['OPENROUTER_API_KEY'])
-print(c.query('What does Schmid say about Achilles rage and its consequences for the Greeks?'))
+print(c.query('What is the significance of Achilles withdrawal from battle?'))
 "
 ```
+
+To add your own collection, swap in any YouTube playlist URL, pick a collection name, copy `projects/iliad.yaml` and edit the persona, then run the same two steps.
+
+To update a collection when new videos are added to a playlist, re-run both steps. The ingestor is idempotent: it skips videos already fetched. Rebuilding indexes merges in the new documents.
 
 ---
 
 ## Example
 
-**Collection:** Homer's Iliad — Alexander Schmid Lecture Series
+**Collection:** Homer's Iliad, Alexander Schmid Lecture Series
 
 **Question:** *What is the significance of Achilles' withdrawal from battle, and how does it reshape the war?*
 
 **Deeplore answer:**
-> Schmid frames Achilles' withdrawal as the structural engine of the entire Iliad. In Lecture 1, he emphasizes that *menis* — the opening word of the epic — is not ordinary anger but a divine, consuming wrath that sets a chain of causation in motion. Achilles withdraws not from cowardice but from wounded honor: Agamemnon's seizure of Briseis is a public humiliation that strips him of the material proof of his valor. Without Achilles, the Greeks are exposed. In Lectures 9–11, Schmid traces how the battlefield reversal — Hector's aristeia, the breaching of the Greek wall, the burning of the ships — is directly Achilles' absence made visible. The war does not pause; it bleeds. This is Schmid's key point: Homer doesn't let us forget that Achilles' choice has a body count. Every Greek death after Book I is, in some sense, Achilles' responsibility. The withdrawal is heroic self-assertion and catastrophic self-indulgence at the same time.
+> Schmid frames Achilles' withdrawal as the structural engine of the entire Iliad. In Lecture 1, he emphasizes that *menis*, the opening word of the epic, is not ordinary anger but a divine, consuming wrath that sets a chain of causation in motion. Achilles withdraws not from cowardice but from wounded honor: Agamemnon's seizure of Briseis is a public humiliation that strips him of the material proof of his valor. Without Achilles, the Greeks are exposed. In Lectures 9 through 11, Schmid traces how the battlefield reversal (Hector's aristeia, the breaching of the Greek wall, the burning of the ships) is directly Achilles' absence made visible. The war does not pause; it bleeds. This is Schmid's central point: Homer doesn't let us forget that Achilles' choice has a body count. Every Greek death after Book I is, in some sense, Achilles' responsibility. The withdrawal is heroic self-assertion and catastrophic self-indulgence at the same time.
+>
+> *Sources: [Lecture 1 (menis, Book I), Lectures 9-11 (Greek reversal, Books VIII-XII)]*
 
-Compare this to a generic LLM answer — which will give you a Wikipedia summary. Deeplore gives you Schmid's specific framing, lecture by lecture.
+A generic LLM gives you Wikipedia-level summary. Deeplore gives you Schmid's specific framing, lecture by lecture, with the verbatim source behind it.
 
 ---
 
 ## How It Works
 
-Three retrieval layers, fused and reranked:
+Most RAG systems do one thing: split your documents into chunks, embed them, and retrieve the top-K closest chunks to the query. This works for factual lookup. It fails for learning material, where the answer to a question lives across an argument that spans a full lecture.
 
-```
-Query
-  ├── Theme retrieval      → which lectures are relevant? (document-level summaries)
-  ├── Section retrieval    → what does the teaching say? (hierarchical chunks, auto-merged)
-  └── Verbatim retrieval   → what were the exact words? (sentence-window from transcript)
+Deeplore runs three retrieval layers and fuses the results:
 
-All results → cross-encoder reranker → composed into a single grounded answer
-```
+**1. Theme retrieval.** Before looking at any chunk, a document-level summary index identifies which lectures are most relevant to the query. This prevents the system from retrieving isolated fragments from irrelevant lectures, a core failure mode of naive RAG.
 
-Generic RAG retrieves chunks. Deeplore retrieves *context* — the lecture's theme, the section's argument, and the speaker's actual words, all in one answer.
+**2. Section retrieval with auto-merging.** Notes are chunked at three levels: full lecture (2048 tokens), section (512 tokens), sentence (128 tokens). When multiple sentence-level chunks from the same section score well, the retriever automatically promotes to the full section. This preserves the argument, not just the fragment. A question about the Embassy scene in Book IX gets the whole scene, not three disconnected sentences.
 
----
+**3. Verbatim window retrieval.** Transcripts are indexed separately from notes. Each chunk stores a sentence window of plus or minus 3 sentences as metadata. On retrieval, the window replaces the chunk, giving the answer the speaker's actual words with surrounding context. This is what allows the final answer to quote the source directly.
 
-## Add Your Own Collection
+All retrieved nodes are then reranked by a cross-encoder model, which re-scores every candidate against the actual query. Vector cosine similarity is a blunt instrument. Cross-encoder reranking is surgical.
 
-```bash
-# 1. Ingest a playlist (idempotent — re-run to pick up new videos)
-python scripts/ingest_youtube.py \
-  --playlist "YOUR_PLAYLIST_URL" \
-  --collection my_collection \
-  --series "My Series"
+The final answer is composed from all three layers at once: the lecture's theme, the section's argument, and the speaker's verbatim words, synthesized by a strong LLM with a persona tuned for the collection.
 
-# 2. Create projects/my_collection.yaml (copy projects/iliad.yaml, update fields)
+<details>
+<summary><strong>Deep dive: why each design choice matters</strong></summary>
 
-# 3. Build indexes
-python scripts/ingest.py --collection my_collection
+**Why separate notes and transcripts?**
 
-# 4. Query
-python -c "
-from core.collection import Collection
-import os
-c = Collection.load('my_collection', api_key=os.environ['OPENROUTER_API_KEY'])
-print(c.query('your question here'))
-"
-```
+Notes and transcripts serve different retrieval purposes. Notes are structured: they contain the argument, the key thinkers, the synthesis. Transcripts are raw: they contain the exact phrasing, the analogy the speaker reached for, the moment the argument lands. Indexing them separately means the retriever can find the structured argument from notes and the verbatim confirmation from the transcript, then compose them together. Indexing them jointly degrades both.
 
-**Cost:** ~$0.007/video via Apify. A 30-lecture series costs under $0.25.
+**Why a document summary index?**
 
-### Updating when a playlist gets new videos
+Without it, a query about "the role of the gods" might retrieve fragments from 12 different lectures with no coherent signal about which ones actually develop that argument. The summary index acts as a coarse filter: it scores each lecture against the query at the topic level before any chunk-level retrieval happens. This alone eliminates most hallucination about lecture content.
 
-The ingestor is idempotent — it skips videos already fetched. Just re-run both steps:
+**Why hierarchical chunking with auto-merging?**
 
-```bash
-python scripts/ingest_youtube.py --playlist URL --collection my_collection --series "My Series"
-python scripts/ingest.py --collection my_collection
-```
+Small chunks improve recall (they match specific phrases) but destroy coherence (the surrounding argument is gone). Large chunks improve coherence but reduce recall. The hierarchical approach gets both: retrieve at the sentence level for precision, then promote to the section level when the evidence clusters. The AutoMergingRetriever in LlamaIndex does this automatically based on a threshold of child nodes firing from the same parent.
+
+**Why sentence window instead of raw transcript chunks?**
+
+If you embed and retrieve a single sentence from a transcript, you get the sentence with no context. The sentence "The rage is what matters" means nothing without knowing what the speaker said before and after it. The sentence window stores the surrounding context as metadata and swaps it in at retrieval time. The embedding is still precise (single sentence). The answer has context (the surrounding window).
+
+**Why cross-encoder reranking?**
+
+Embedding models produce vector representations that capture semantic similarity in general. They are trained to be fast and general-purpose. A cross-encoder reads the query and the retrieved passage together and produces a relevance score specific to that pair. It is much slower (can only run on the top-K candidates, not the full index) but significantly more accurate for distinguishing "this passage is about Achilles' rage in the context of honor" from "this passage mentions Achilles and anger but in a different context."
+
+**Why two separate LLMs?**
+
+A cheap, fast model (claude-3-5-haiku) handles document summarization at ingest time, a batch operation that runs once. A stronger model (claude-sonnet-4-5) handles the final answer composition, which runs on every query and requires real reasoning over the retrieved context. Splitting the two keeps cost low without sacrificing answer quality.
+
+</details>
 
 ---
 
 ## Eval: RAG vs Baseline
 
-Run the LLM-as-judge eval suite to see where deeplore beats a raw LLM:
+Run the LLM-as-judge eval suite to measure where deeplore beats a raw LLM:
 
 ```bash
 python scripts/eval.py --collection iliad --questions eval/iliad_questions.yaml
 ```
 
-Each question is answered by both deeplore (RAG) and a baseline LLM (no context). An LLM judge scores both on **groundedness**, **specificity**, and **accuracy** (1–5 each) and picks a winner.
-
----
-
-<details>
-<summary><strong>Architecture</strong></summary>
-
-```
-deeplore/
-├── projects/           # Collection configs (YAML) — iliad.yaml is the example
-├── core/
-│   ├── ingestion.py    # Load + parse raw JSON into LlamaIndex Documents
-│   ├── indexing.py     # Build 3 indexes: summary, hierarchical, sentence-window
-│   ├── retrieval.py    # Retrieve from all 3, fuse, rerank
-│   ├── composer.py     # Assemble context + call LLM for final answer
-│   └── collection.py   # Public interface — ties it all together
-├── mcp/
-│   └── server.py       # MCP server (all collections, one process)
-├── data/               # Raw source documents per collection (gitignored except iliad/)
-├── storage/            # Persisted ChromaDB indexes + docstore (gitignored)
-└── scripts/
-    ├── ingest.py            # Build indexes from raw data
-    ├── ingest_youtube.py    # Fetch + parse any YouTube playlist into a collection
-    ├── sync_granola.py      # Sync meeting notes from Granola (personal use)
-    └── eval.py              # LLM-as-judge evaluation harness
-```
-
-**Three indexes per collection:**
-
-| Index | What it stores | Retriever |
-|---|---|---|
-| Summary | One 3–5 sentence theme summary per document | DocumentSummaryIndex |
-| Hierarchical | Notes chunked at 3 levels (2048 / 512 / 128 tokens) | AutoMergingRetriever |
-| Sentence window | Transcript chunks + ±3 sentence context window | MetadataReplacementPostProcessor |
-
-**Tech stack:** LlamaIndex · ChromaDB · OpenRouter · HuggingFace TEI (reranker, CPU-only) · MCP
-
-**Collection config** (`projects/iliad.yaml`):
-```yaml
-name: iliad
-display_name: "Homer's Iliad — Alexander Schmid Lecture Series"
-data_dir: data/iliad/raw
-storage_dir: storage/iliad
-chunk_sizes: [2048, 512, 128]
-sentence_window_size: 3
-similarity_top_k: 8
-rerank_top_n: 4
-embedding_model: text-embedding-3-large
-llm_answer_model: anthropic/claude-sonnet-4-5
-mcp_tool_name: ask_iliad
-persona: |
-  You are an expert on Homer's Iliad and this lecture series.
-  Answer directly, grounded in the lectures. Reference specific books,
-  characters, and passages. Make the epic come alive.
-```
-
-**Docker (with reranker sidecar):**
-```bash
-docker compose up
-```
-
-</details>
+Each question is answered by deeplore (RAG) and a baseline LLM (no context). An LLM judge scores both on groundedness, specificity, and accuracy (1 to 5) and picks a winner. The output is a summary table showing where the gap is largest.
 
 ---
 
