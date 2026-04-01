@@ -122,21 +122,41 @@ A cheap, fast model handles document summarization at ingest time, a batch opera
 
 ## MCP Integration
 
-Every collection is exposed as an MCP tool. Add the server to your MCP client config:
+The server runs over HTTP (Streamable HTTP transport, MCP spec 2025-03-26) with bearer token auth. Every indexed collection is exposed as a tool.
+
+```bash
+OPENROUTER_API_KEY=sk-or-... DEEPLORE_API_KEY=your-secret PORT=8000 python mcp/deeplore_server.py
+# Listening on 0.0.0.0:8000
+# GET /health   — status + available collections
+# POST /mcp     — MCP Streamable HTTP endpoint (authenticated)
+```
+
+Client config:
+
+```json
+{
+  "mcpServers": {
+    "deeplore": {
+      "url": "https://your-host/mcp",
+      "headers": { "Authorization": "Bearer your-secret" }
+    }
+  }
+}
+```
+
+For local use with Claude Desktop (stdio, no auth):
 
 ```json
 {
   "mcpServers": {
     "deeplore": {
       "command": "python3",
-      "args": ["/path/to/deeplore/mcp/deeplore_server.py"],
+      "args": ["/path/to/deeplore/mcp/deeplore_server.py", "--stdio"],
       "env": { "OPENROUTER_API_KEY": "sk-or-..." }
     }
   }
 }
 ```
-
-Your indexed collections are then available as native tool calls from any AI client that supports MCP.
 
 ---
 
