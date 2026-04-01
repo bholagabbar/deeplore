@@ -69,20 +69,6 @@ A raw LLM gives you a Wikipedia summary. Deeplore gives you the specific framing
 
 ## How It Works
 
-Most RAG systems do one thing: split documents into chunks, embed them, and retrieve the top-K closest chunks to the query. This works for factual lookup. It fails for learning material, where the answer lives across an argument that spans a full lecture.
-
-Deeplore runs three retrieval layers and fuses the results:
-
-**1. Theme retrieval.** Before looking at any chunk, a document-level summary index identifies which lectures are most relevant to the query. This prevents retrieving isolated fragments from irrelevant lectures, a core failure mode of naive RAG.
-
-**2. Section retrieval with auto-merging.** Notes are chunked at three levels: full lecture (2048 tokens), section (512 tokens), sentence (128 tokens). When multiple sentence-level chunks from the same section score well, the retriever automatically promotes to the full section. This preserves the argument, not just the fragment. A question about the Embassy scene in Book IX gets the whole scene, not three disconnected sentences.
-
-**3. Verbatim window retrieval.** Transcripts are indexed separately from notes. Each chunk stores a sentence window of plus or minus 3 sentences as metadata. On retrieval, the window replaces the chunk, giving the answer the speaker's actual words with surrounding context.
-
-All retrieved nodes are then reranked by a cross-encoder, which re-scores every candidate against the actual query. Vector cosine similarity is a blunt instrument. Cross-encoder reranking is surgical.
-
-The final answer is composed from all three layers: the lecture's theme, the section's argument, and the speaker's verbatim words, synthesized by an LLM with a persona tuned for the collection.
-
 ```
   Query
     │
@@ -96,6 +82,12 @@ The final answer is composed from all three layers: the lecture's theme, the sec
 
   All results → cross-encoder reranker → composed answer (LLM + collection persona)
 ```
+
+Most RAG systems split documents into chunks and retrieve the closest matches. This works for factual lookup. It fails for learning material, where the answer lives across an argument that spans a full lecture.
+
+Deeplore runs three retrieval layers in parallel and fuses the results. **Theme retrieval** uses document-level summaries to identify which lectures are relevant before touching any chunk, eliminating the core failure mode of naive RAG: fragments retrieved from the wrong source. **Section retrieval** uses hierarchical chunking with auto-merging: when multiple sentence-level chunks from the same section score well, the retriever promotes to the full section, preserving the argument not just the fragment. **Verbatim retrieval** indexes transcripts separately from notes and stores a sentence window around each chunk, so the answer has the speaker's actual words with surrounding context, not an isolated sentence.
+
+All candidates are then reranked by a cross-encoder, which scores each passage against the actual query directly. Vector cosine similarity is fast but blunt. Cross-encoder reranking is surgical.
 
 <details>
 <summary><strong>Why each design choice matters</strong></summary>
