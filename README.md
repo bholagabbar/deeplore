@@ -2,14 +2,12 @@
 
 **Self-hosted RAG and MCP server for lectures and course material. Index once, query from any MCP client as a native tool.**
 
-Lectures and courses are dense with knowledge that generic RAG handles poorly. The argument spans a full session. The speaker's exact words matter. Context collapses when you chunk naively.
+Built to turn personal lecture notes and study sessions into a queryable knowledge base. The kind of thing where you've spent 30 hours with a lecture series and want to ask real questions about it, not just search it. Deeplore indexes the structured notes and the verbatim transcript separately, retrieves from both, and serves everything as an MCP tool you can call from your AI client.
 
-Deeplore ingests each collection as two separate layers: structured notes and the verbatim transcript. It builds independent indexes over both, retrieves from each in parallel, and fuses the results into a single grounded answer. You get the argument and the source, not just the closest chunk.
-
-Each collection is then served as an MCP tool, so your knowledge base is queryable as a native tool call from any AI client that supports MCP. [See how it works.](#how-it-works)
+[See how it's designed.](#design)
 
 ```bash
-# Once indexed, available as a tool in any MCP-compatible client
+# Once indexed, available as a native tool call
 ask_iliad("What is the significance of Achilles' withdrawal from battle?")
 ```
 
@@ -50,9 +48,7 @@ print(c.query('What is the significance of Achilles withdrawal from battle?'))
 "
 ```
 
-To add your own collection, swap in any YouTube playlist URL, pick a collection name, copy `projects/iliad.yaml` and edit the persona, then run the same two steps.
-
-To update a collection when new videos are added to a playlist, re-run both steps. The ingestor is idempotent: it skips videos already fetched. Rebuilding indexes merges in the new documents.
+To add your own collection, swap in any YouTube playlist URL, pick a collection name, copy `projects/iliad.yaml` and update the persona, then run the same two steps. The ingestor is idempotent: re-run it anytime to pick up new videos added to the playlist.
 
 ---
 
@@ -63,84 +59,85 @@ To update a collection when new videos are added to a playlist, re-run both step
 **Question:** *What is the significance of Achilles' withdrawal from battle, and how does it reshape the war?*
 
 **Deeplore answer:**
-> Schmid frames Achilles' withdrawal as the structural engine of the entire Iliad. In Lecture 1, he emphasizes that *menis*, the opening word of the epic, is not ordinary anger but a divine, consuming wrath that sets a chain of causation in motion. Achilles withdraws not from cowardice but from wounded honor: Agamemnon's seizure of Briseis is a public humiliation that strips him of the material proof of his valor. Without Achilles, the Greeks are exposed. In Lectures 9 through 11, Schmid traces how the battlefield reversal (Hector's aristeia, the breaching of the Greek wall, the burning of the ships) is directly Achilles' absence made visible. The war does not pause; it bleeds. This is Schmid's central point: Homer doesn't let us forget that Achilles' choice has a body count. Every Greek death after Book I is, in some sense, Achilles' responsibility. The withdrawal is heroic self-assertion and catastrophic self-indulgence at the same time.
+> Schmid frames Achilles' withdrawal as the structural engine of the entire Iliad. In Lecture 1, he emphasizes that *menis*, the opening word of the epic, is not ordinary anger but a divine, consuming wrath that sets a chain of causation in motion. Achilles withdraws not from cowardice but from wounded honor: Agamemnon's seizure of Briseis is a public humiliation that strips him of the material proof of his valor. Without Achilles, the Greeks are exposed. In Lectures 9 through 11, Schmid traces how the battlefield reversal (Hector's aristeia, the breaching of the Greek wall, the burning of the ships) is directly Achilles' absence made visible. The war does not pause; it bleeds. Every Greek death after Book I is, in some sense, Achilles' responsibility.
 >
 > *Sources: [Lecture 1 (menis, Book I), Lectures 9-11 (Greek reversal, Books VIII-XII)]*
 
-A generic LLM gives you Wikipedia-level summary. Deeplore gives you Schmid's specific framing, lecture by lecture, with the verbatim source behind it.
+A raw LLM gives you a Wikipedia summary. Deeplore gives you the specific framing from the lectures, grounded in the source.
 
 ---
 
-## How It Works
+## Design
 
-Most RAG systems do one thing: split your documents into chunks, embed them, and retrieve the top-K closest chunks to the query. This works for factual lookup. It fails for learning material, where the answer to a question lives across an argument that spans a full lecture.
-
-Deeplore runs three retrieval layers and fuses the results:
-
-**1. Theme retrieval.** Before looking at any chunk, a document-level summary index identifies which lectures are most relevant to the query. This prevents the system from retrieving isolated fragments from irrelevant lectures, a core failure mode of naive RAG.
-
-**2. Section retrieval with auto-merging.** Notes are chunked at three levels: full lecture (2048 tokens), section (512 tokens), sentence (128 tokens). When multiple sentence-level chunks from the same section score well, the retriever automatically promotes to the full section. This preserves the argument, not just the fragment. A question about the Embassy scene in Book IX gets the whole scene, not three disconnected sentences.
-
-**3. Verbatim window retrieval.** Transcripts are indexed separately from notes. Each chunk stores a sentence window of plus or minus 3 sentences as metadata. On retrieval, the window replaces the chunk, giving the answer the speaker's actual words with surrounding context. This is what allows the final answer to quote the source directly.
-
-All retrieved nodes are then reranked by a cross-encoder model, which re-scores every candidate against the actual query. Vector cosine similarity is a blunt instrument. Cross-encoder reranking is surgical.
-
-The final answer is composed from all three layers at once: the lecture's theme, the section's argument, and the speaker's verbatim words, synthesized by a strong LLM with a persona tuned for the collection.
+```
+                        ┌─────────────────────────────────────┐
+                        │           Ingest Pipeline            │
+                        │                                      │
+                        │  YouTube / Granola / PDF / ...       │
+                        │         ↓              ↓             │
+                        │   Structured Notes   Transcript      │
+                        │         ↓              ↓             │
+                        │  Summary + Hier.   Sentence Window   │
+                        │      Index             Index         │
+                        └──────────────┬──────────────────────┘
+                                       │
+                              ┌────────▼────────┐
+                              │      Query      │
+                              └────────┬────────┘
+                                       │
+                    ┌──────────────────┼──────────────────┐
+                    ↓                  ↓                  ↓
+             Theme retrieval    Section retrieval   Verbatim retrieval
+             (which lectures    (auto-merging       (sentence window
+              are relevant?)     hierarchical)       from transcript)
+                    └──────────────────┬──────────────────┘
+                                       │
+                              ┌────────▼────────┐
+                              │  Cross-encoder  │
+                              │    Reranker     │
+                              └────────┬────────┘
+                                       │
+                              ┌────────▼────────┐
+                              │  Composed Answer │
+                              │  (LLM + persona) │
+                              └────────┬────────┘
+                                       │
+                              ┌────────▼────────┐
+                              │   MCP Tool       │
+                              │  ask_<collection>│
+                              └─────────────────┘
+```
 
 <details>
-<summary><strong>Deep dive: why each design choice matters</strong></summary>
+<summary><strong>Why each layer exists</strong></summary>
 
-**Why separate notes and transcripts?**
+**Two separate indexes per collection**
 
-Notes and transcripts serve different retrieval purposes. Notes are structured: they contain the argument, the key thinkers, the synthesis. Transcripts are raw: they contain the exact phrasing, the analogy the speaker reached for, the moment the argument lands. Indexing them separately means the retriever can find the structured argument from notes and the verbatim confirmation from the transcript, then compose them together. Indexing them jointly degrades both.
+Notes and transcripts serve different retrieval purposes. Notes contain the argument, the synthesis, the structured analysis. Transcripts contain the exact phrasing, the analogy the speaker reached for, the moment the point lands. Indexing them jointly degrades both. Indexing them separately means the retriever can pull the structured argument from notes and the verbatim confirmation from the transcript, then compose them together.
 
-**Why a document summary index?**
+**Three retrieval layers**
 
-Without it, a query about "the role of the gods" might retrieve fragments from 12 different lectures with no coherent signal about which ones actually develop that argument. The summary index acts as a coarse filter: it scores each lecture against the query at the topic level before any chunk-level retrieval happens. This alone eliminates most hallucination about lecture content.
+A query about "Achilles and honor" should not just return three sentence fragments. It should know which lectures develop that theme, retrieve the section where the argument lives, and surface the speaker's actual words. Each layer does one of those jobs:
 
-**Why hierarchical chunking with auto-merging?**
+- Theme retrieval filters to the relevant lectures before any chunk-level search happens
+- Section retrieval uses hierarchical chunking with auto-merging: if multiple sentences from the same section score well, the retriever promotes to the full section
+- Verbatim retrieval stores a sentence window around each transcript chunk and swaps it in at retrieval time, so you get context, not just the matched sentence
 
-Small chunks improve recall (they match specific phrases) but destroy coherence (the surrounding argument is gone). Large chunks improve coherence but reduce recall. The hierarchical approach gets both: retrieve at the sentence level for precision, then promote to the section level when the evidence clusters. The AutoMergingRetriever in LlamaIndex does this automatically based on a threshold of child nodes firing from the same parent.
+**Cross-encoder reranking**
 
-**Why sentence window instead of raw transcript chunks?**
+Vector similarity is a blunt instrument. After retrieval, all candidates are re-scored by a cross-encoder that reads the query and the passage together. This step consistently surfaces the right passage over the merely semantically adjacent one.
 
-If you embed and retrieve a single sentence from a transcript, you get the sentence with no context. The sentence "The rage is what matters" means nothing without knowing what the speaker said before and after it. The sentence window stores the surrounding context as metadata and swaps it in at retrieval time. The embedding is still precise (single sentence). The answer has context (the surrounding window).
+**Two LLMs**
 
-**Why cross-encoder reranking?**
-
-Embedding models produce vector representations that capture semantic similarity in general. They are trained to be fast and general-purpose. A cross-encoder reads the query and the retrieved passage together and produces a relevance score specific to that pair. It is much slower (can only run on the top-K candidates, not the full index) but significantly more accurate for distinguishing "this passage is about Achilles' rage in the context of honor" from "this passage mentions Achilles and anger but in a different context."
-
-**Why two separate LLMs?**
-
-A cheap, fast model (claude-3-5-haiku) handles document summarization at ingest time, a batch operation that runs once. A stronger model (claude-sonnet-4-5) handles the final answer composition, which runs on every query and requires real reasoning over the retrieved context. Splitting the two keeps cost low without sacrificing answer quality.
+A fast, cheap model handles summarization at ingest time. A stronger model handles answer composition at query time. The split keeps per-query cost low without touching answer quality.
 
 </details>
 
 ---
 
-## Eval: RAG vs Baseline
-
-Run the LLM-as-judge eval suite to measure where deeplore beats a raw LLM:
-
-```bash
-python scripts/eval.py --collection iliad --questions eval/iliad_questions.yaml
-```
-
-Each question is answered by deeplore (RAG) and a baseline LLM (no context). An LLM judge scores both on groundedness, specificity, and accuracy (1 to 5) and picks a winner. The output is a summary table showing where the gap is largest.
-
----
-
 ## MCP Integration
 
-Deeplore exposes every collection as an MCP tool, which means it plugs directly into Claude Desktop, ChatGPT, Cursor, or any other MCP-compatible client.
-
-Once indexed, your collection is available as a tool:
-
-```
-ask_iliad(question: str) -> str
-```
-
-Add it to your MCP client config:
+Every collection is exposed as an MCP tool. Add the server to your MCP client config:
 
 ```json
 {
@@ -154,17 +151,27 @@ Add it to your MCP client config:
 }
 ```
 
-After that, Claude or ChatGPT can call your knowledge base as a native tool, the same way they call web search or code execution. Your lecture series becomes a first-class source of truth in your AI workflow.
+Your indexed collections are then available as native tool calls from any AI client that supports MCP.
+
+---
+
+## Eval: RAG vs Baseline
+
+```bash
+python scripts/eval.py --collection iliad --questions eval/iliad_questions.yaml
+```
+
+Each question is answered by deeplore (RAG) and a baseline LLM with no context. An LLM judge scores both on groundedness, specificity, and accuracy and picks a winner. The output is a summary table showing where the gap is largest.
 
 ---
 
 ## Roadmap
 
 - [x] YouTube playlist ingestor (Apify-backed, idempotent)
-- [x] MCP server (plug into Claude Desktop, ChatGPT, Cursor)
+- [x] MCP server
 - [x] LLM-as-judge eval harness
 - [x] Docker Compose with TEI reranker (CPU-only)
 - [ ] PDF ingestor
 - [ ] Web / URL ingestor
 - [ ] Podcast ingestor (Whisper transcription)
-- [ ] Evaluation leaderboard (track quality over time)
+- [ ] Evaluation leaderboard
