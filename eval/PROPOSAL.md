@@ -50,17 +50,17 @@ eval/
 ## Question Schema
 
 ```yaml
-- id: detachment_001
-  question: "What examples does Swamiji use to explain detachment?"
-  collection: vedanta
+- id: achilles_wrath_001
+  question: "Why does Achilles withdraw from battle and what are the consequences?"
+  collection: iliad
   grounding_markers:
-    - "Persian King"
-    - "electric shock"
-    - "flower petals"
-    - "Dakshineswar"
+    - "Briseis"
+    - "Agamemnon"
+    - "Patroclus"
+    - "Myrmidons"
   baseline_shouldnt_know:
-    - "HOA 12"
-    - "Dakshineswar"
+    - "Book 1"
+    - "Thetis"
   min_judge_score: 4        # out of 5 to pass
 ```
 
