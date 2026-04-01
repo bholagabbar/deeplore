@@ -12,7 +12,7 @@ ANSWER_PROMPT = """## Lecture Context (themes of most relevant lectures)
 ## Relevant Teaching (from structured notes)
 {sections}
 
-## Swami's Actual Words (verbatim transcript)
+## Verbatim Transcript (speaker's actual words)
 {verbatim}
 
 ---
