@@ -47,17 +47,15 @@ docker compose up          # includes reranker sidecar (recommended)
 
 The server is now running on port **5673**. `GET /health` returns status and available projects. `POST /mcp` is the MCP endpoint.
 
-Once running, query directly:
+Once running, check health and query via CLI:
 
 ```bash
 curl -s http://localhost:5673/health
 # {"status":"ok","collections":["iliad"],"auth":false}
-```
 
-Or via any MCP client with `ask_iliad` available as a native tool:
-
-```
-ask_iliad("What is the significance of Achilles' withdrawal from battle?")
+# Using mcpc (npm install -g @apify/mcpc) — universal CLI MCP client
+mcpc http://localhost:5673 tools-list
+mcpc http://localhost:5673 tools-call ask collection:=iliad question:="What is the significance of Achilles' withdrawal from battle?"
 ```
 
 ```
@@ -211,7 +209,7 @@ Deeplore runs three retrieval layers in parallel and fuses the results. **Theme 
 All candidates are then reranked by a cross-encoder, which scores each passage against the actual query directly. Vector cosine similarity is fast but blunt. Cross-encoder reranking is surgical.
 
 <details>
-<summary><strong>Why each design choice matters</strong></summary>
+<summary><strong>Design choices</strong></summary>
 
 **Why separate notes and transcripts?**
 
