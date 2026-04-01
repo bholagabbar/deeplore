@@ -4,7 +4,7 @@
 
 Deeplore is built for knowledge that lives in lectures, talks, and dense reference material. It indexes structured notes and verbatim transcripts as separate retrieval layers, fuses results across both, and exposes each collection as an MCP tool for direct integration with any AI client. Answers are more grounded in the source than standard chunk retrieval.
 
-[See how it works.](#how-it-works)
+[See the architecture.](#architecture)
 
 ```bash
 # Once indexed, available as a native tool call
@@ -186,7 +186,21 @@ list_collections()          list all indexed projects
 
 ---
 
-## How It Works
+## Architecture
+
+**Ingest**
+
+```
+  Source (YouTube playlist, Granola, PDF, ...)
+    │
+    ├── Structured notes (LLM-generated per lecture)
+    │     └── Summary index + Hierarchical index (2048 / 512 / 128 token levels)
+    │
+    └── Verbatim transcript
+          └── Sentence-window index (chunk + ±3 sentence context stored as metadata)
+```
+
+**Query**
 
 ```
   Query
@@ -199,7 +213,7 @@ list_collections()          list all indexed projects
     └── 3. Verbatim retrieval   exact words? (sentence window from transcript)
              └── returns matched chunk + surrounding context, not just the fragment
 
-  All results → cross-encoder reranker → composed answer (LLM + collection persona)
+  All results → cross-encoder reranker → composed answer (LLM + project persona) → MCP tool
 ```
 
 Most RAG systems split documents into chunks and retrieve the closest matches. This works for factual lookup. It fails for learning material, where the answer lives across an argument that spans a full lecture.
